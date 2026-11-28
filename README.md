@@ -4,6 +4,9 @@
 
 This repository contains two distinct Android applications built on a shared core engine, designed to turn daily actions into sacred rituals.
 
+The Flutter rebuild is being developed in `flutter/` alongside the existing
+Kotlin applications; the existing Android modules remain intact.
+
 ## The Apps
 
 ### 1. The Cathedral (`:app`)
@@ -54,6 +57,16 @@ Both apps run on a unified engine providing:
 
 # To build Lumi
 ./gradlew :lantern:assembleDebug
+```
+
+To work on the Flutter rebuild:
+
+```bash
+cd flutter
+flutter pub get
+dart run build_runner build
+flutter analyze
+flutter test
 ```
 
 **Requirements:** Android Studio Ladybug+, JDK 17+, Android SDK 37

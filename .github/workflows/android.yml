@@ -26,3 +26,25 @@ jobs:
       run: ./gradlew test
     - name: Run lint
       run: ./gradlew lint
+
+  flutter:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        flutter-version: '3.50.1'
+        channel: stable
+        cache: true
+    - name: Get dependencies
+      run: flutter pub get
+    - name: Generate code
+      run: dart run build_runner build
+    - name: Analyze
+      run: flutter analyze
+    - name: Test
+      run: flutter test
