@@ -55,7 +55,8 @@ fun HomeScreen(
     onSkillTree: () -> Unit = {},
     onWeeklyReview: () -> Unit = {},
     onWeeklyIntention: () -> Unit = {},
-    onSettings: () -> Unit = {}
+    onSettings: () -> Unit = {},
+    onStartFocus: (com.obrien.core.focus.FocusSessionSeed) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showResetConfirm by remember { mutableStateOf(false) }

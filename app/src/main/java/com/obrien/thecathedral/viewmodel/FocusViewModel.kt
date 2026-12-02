@@ -16,8 +16,9 @@ import javax.inject.Inject
 class FocusViewModel @Inject constructor(
     application: Application,
     repository: ScheduleRepository,
+    cathedralEntryRepository: com.obrien.core.data.CathedralEntryRepository,
     private val getActivePillar: GetActivePillarUseCase
-) : BaseFocusViewModel(application, repository) {
+) : BaseFocusViewModel(application, repository, cathedralEntryRepository) {
 
     private val _currentTime = MutableStateFlow(java.time.LocalTime.now())
 
@@ -43,5 +44,9 @@ class FocusViewModel @Inject constructor(
 
     fun startMindfulness(durationMins: Int) {
         startFocus(FocusKind.MINDFULNESS, "Sophia Sanctuary", durationMins, "com.obrien.thecathedral.MainActivity")
+    }
+
+    fun applyFocusSeed(seed: com.obrien.core.focus.FocusSessionSeed) {
+        applySeed(seed, "com.obrien.thecathedral.MainActivity")
     }
 }

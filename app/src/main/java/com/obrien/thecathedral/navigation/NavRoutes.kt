@@ -9,6 +9,15 @@ object HomeRoute
 object ScheduleRoute
 
 @Serializable
+data class FocusRoute(
+    val entryId: String? = null,
+    val pillarId: String = "awakening",
+    val taskTitle: String? = null,
+    val durationMinutes: Int? = null,
+    val autoStart: Boolean = true
+)
+
+@Serializable
 object FocusModeRoute
 
 @Serializable

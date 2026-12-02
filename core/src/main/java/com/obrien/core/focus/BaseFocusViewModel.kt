@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.obrien.core.data.CathedralEntryRepository
 import com.obrien.core.data.ScheduleRepository
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -16,7 +17,8 @@ import javax.inject.Inject
 
 open class BaseFocusViewModel @Inject constructor(
     private val application: Application,
-    protected val repository: ScheduleRepository
+    protected val repository: ScheduleRepository,
+    protected val cathedralEntryRepository: CathedralEntryRepository
 ) : ViewModel() {
 
     private val _timeRemaining = MutableStateFlow(25 * 60)
@@ -34,6 +36,8 @@ open class BaseFocusViewModel @Inject constructor(
     private val _sessionCount = MutableStateFlow(0)
     val sessionCount: StateFlow<Int> = _sessionCount.asStateFlow()
 
+    private var activeEntryId: String? = null
+
     private var focusService: FocusService? = null
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -41,7 +45,12 @@ open class BaseFocusViewModel @Inject constructor(
             focusService = binder.getService()
             
             viewModelScope.launch {
-                focusService?.timeRemaining?.collect { _timeRemaining.value = it }
+                focusService?.timeRemaining?.collect { remaining ->
+                    _timeRemaining.value = remaining
+                    if (remaining == 0 && _isRunning.value) {
+                        onSessionFinished()
+                    }
+                }
             }
             viewModelScope.launch {
                 focusService?.isRunning?.collect { _isRunning.value = it }
@@ -65,6 +74,23 @@ open class BaseFocusViewModel @Inject constructor(
         
         viewModelScope.launch {
             repository.totalFocusSessions.collect { _sessionCount.value = it }
+        }
+    }
+
+    fun applySeed(seed: FocusSessionSeed, mainActivityClass: String) {
+        activeEntryId = seed.entryId
+        setDuration(seed.durationMinutes)
+        _currentTarget.value = seed.taskTitle
+        if (seed.autoStart) {
+            startFocus(FocusKind.DEEP_WORK, seed.taskTitle, seed.durationMinutes, mainActivityClass)
+        }
+    }
+
+    private fun onSessionFinished() {
+        activeEntryId?.let { entryId ->
+            viewModelScope.launch {
+                cathedralEntryRepository.archiveEntry(entryId)
+            }
         }
     }
 

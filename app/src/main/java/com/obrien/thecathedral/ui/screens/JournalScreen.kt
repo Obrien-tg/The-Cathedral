@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.obrien.core.focus.FocusSessionSeed
 import com.obrien.core.model.CathedralEntry
 import com.obrien.core.model.ChecklistItem
 import com.obrien.core.model.EntryType
@@ -42,7 +43,8 @@ import java.time.format.FormatStyle
 @Composable
 fun JournalScreen(
     viewModel: JournalViewModel,
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    onStartFocus: (FocusSessionSeed) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val today = LocalDate.now()
@@ -184,6 +186,19 @@ fun JournalScreen(
                     onSaveEntry = { newEntry ->
                         viewModel.upsertCathedralEntry(newEntry)
                         activeCaptureMode = null
+                    },
+                    onSaveAndFocus = { newEntry ->
+                        viewModel.upsertCathedralEntry(newEntry)
+                        activeCaptureMode = null
+                        onStartFocus(
+                            FocusSessionSeed(
+                                entryId = newEntry.id,
+                                taskTitle = newEntry.body,
+                                pillarId = newEntry.pillarId.ifBlank { "awakening" },
+                                durationMinutes = newEntry.durationMinutes ?: 25,
+                                autoStart = true
+                            )
+                        )
                     }
                 )
             }

@@ -41,7 +41,8 @@ fun QuickCaptureSheet(
     initialMode: QuickCaptureMode = QuickCaptureMode.TEXT,
     activePillarId: String = "awakening",
     onDismiss: () -> Unit,
-    onSaveEntry: (CathedralEntry) -> Unit
+    onSaveEntry: (CathedralEntry) -> Unit,
+    onSaveAndFocus: (CathedralEntry) -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -254,45 +255,83 @@ fun QuickCaptureSheet(
                 }
             }
 
-            // Submit Button
-            Button(
-                onClick = {
-                    if (rawInput.isNotBlank() || checklistItems.isNotEmpty()) {
-                        val entry = CathedralEntry(
-                            id = UUID.randomUUID().toString(),
-                            body = parseResult.cleanText.ifBlank { rawInput },
-                            type = when {
-                                isPinned -> EntryType.VOW
-                                checklistItems.isNotEmpty() || parseResult.parsedTime != null -> EntryType.TASK
-                                else -> EntryType.JOURNAL
-                            },
-                            pillarId = displayPillarId,
-                            scheduledTime = parseResult.parsedTime,
-                            durationMinutes = parseResult.parsedDurationMinutes,
-                            checklistItems = checklistItems.toList(),
-                            isPinned = isPinned,
-                            cardTint = selectedTint
+            // Submit Buttons
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (parseResult.parsedDurationMinutes != null) {
+                    OutlinedButton(
+                        onClick = {
+                            if (rawInput.isNotBlank() || checklistItems.isNotEmpty()) {
+                                val entry = CathedralEntry(
+                                    id = UUID.randomUUID().toString(),
+                                    body = parseResult.cleanText.ifBlank { rawInput },
+                                    type = EntryType.TASK,
+                                    pillarId = displayPillarId,
+                                    scheduledTime = parseResult.parsedTime,
+                                    durationMinutes = parseResult.parsedDurationMinutes,
+                                    checklistItems = checklistItems.toList(),
+                                    isPinned = isPinned,
+                                    cardTint = selectedTint
+                                )
+                                onSaveAndFocus(entry)
+                                onDismiss()
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = CathedralGold
+                        ),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            "SAVE & FOCUS (${parseResult.parsedDurationMinutes}M)",
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
                         )
-                        onSaveEntry(entry)
-                        onDismiss()
                     }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CathedralGold,
-                    contentColor = MonasteryBlack
-                ),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                }
+
+                Button(
+                    onClick = {
+                        if (rawInput.isNotBlank() || checklistItems.isNotEmpty()) {
+                            val entry = CathedralEntry(
+                                id = UUID.randomUUID().toString(),
+                                body = parseResult.cleanText.ifBlank { rawInput },
+                                type = when {
+                                    isPinned -> EntryType.VOW
+                                    checklistItems.isNotEmpty() || parseResult.parsedTime != null -> EntryType.TASK
+                                    else -> EntryType.JOURNAL
+                                },
+                                pillarId = displayPillarId,
+                                scheduledTime = parseResult.parsedTime,
+                                durationMinutes = parseResult.parsedDurationMinutes,
+                                checklistItems = checklistItems.toList(),
+                                isPinned = isPinned,
+                                cardTint = selectedTint
+                            )
+                            onSaveEntry(entry)
+                            onDismiss()
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CathedralGold,
+                        contentColor = MonasteryBlack
+                    ),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("SAVE TO ALTAR", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(Icons.Default.ArrowUpward, contentDescription = "Submit")
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("SAVE TO ALTAR", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(Icons.Default.ArrowUpward, contentDescription = "Submit")
+                    }
                 }
             }
         }

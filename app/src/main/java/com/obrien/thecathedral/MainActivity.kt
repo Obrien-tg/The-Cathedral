@@ -24,6 +24,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.obrien.core.focus.FocusSessionSeed
 import com.obrien.core.util.AlarmScheduler
 import com.obrien.core.util.NotificationHelper
 import com.obrien.thecathedral.domain.usecase.GetPersonalizedScheduleUseCase
@@ -32,6 +34,7 @@ import com.obrien.thecathedral.notifications.PillarReceiver
 import com.obrien.thecathedral.ui.screens.*
 import com.obrien.thecathedral.ui.theme.TheCathedralTheme
 import com.obrien.thecathedral.ui.theme.ThemeMode
+import com.obrien.thecathedral.viewmodel.FocusViewModel
 import com.obrien.thecathedral.viewmodel.SettingsViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -105,12 +108,44 @@ class MainActivity : ComponentActivity() {
                                 onSkillTree = { navController.navigate(SkillTreeRoute) },
                                 onWeeklyReview = { navController.navigate(WeeklyReviewRoute) },
                                 onSettings = { navController.navigate(SettingsRoute) },
-                                onWeeklyIntention = { navController.navigate(WeeklyIntentionRoute) }
+                                onWeeklyIntention = { navController.navigate(WeeklyIntentionRoute) },
+                                onStartFocus = { seed ->
+                                    navController.navigate(
+                                        FocusRoute(
+                                            entryId = seed.entryId,
+                                            pillarId = seed.pillarId,
+                                            taskTitle = seed.taskTitle,
+                                            durationMinutes = seed.durationMinutes,
+                                            autoStart = seed.autoStart
+                                        )
+                                    )
+                                }
                             )
                         }
                         composable<ScheduleRoute> {
                             FullScheduleScreen(
                                 viewModel = hiltViewModel(),
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+                        composable<FocusRoute> { backStackEntry ->
+                            val route = backStackEntry.toRoute<FocusRoute>()
+                            val focusVm: FocusViewModel = hiltViewModel()
+                            LaunchedEffect(route) {
+                                if (route.taskTitle != null && route.durationMinutes != null) {
+                                    focusVm.applyFocusSeed(
+                                        FocusSessionSeed(
+                                            entryId = route.entryId,
+                                            taskTitle = route.taskTitle,
+                                            pillarId = route.pillarId,
+                                            durationMinutes = route.durationMinutes,
+                                            autoStart = route.autoStart
+                                        )
+                                    )
+                                }
+                            }
+                            FocusModeScreen(
+                                viewModel = focusVm,
                                 onBack = { navController.popBackStack() }
                             )
                         }
@@ -123,7 +158,18 @@ class MainActivity : ComponentActivity() {
                         composable<JournalRoute> {
                             JournalScreen(
                                 viewModel = hiltViewModel(),
-                                onBack = { navController.popBackStack() }
+                                onBack = { navController.popBackStack() },
+                                onStartFocus = { seed ->
+                                    navController.navigate(
+                                        FocusRoute(
+                                            entryId = seed.entryId,
+                                            pillarId = seed.pillarId,
+                                            taskTitle = seed.taskTitle,
+                                            durationMinutes = seed.durationMinutes,
+                                            autoStart = seed.autoStart
+                                        )
+                                    )
+                                }
                             )
                         }
                         composable<PhilosophyRoute> {
