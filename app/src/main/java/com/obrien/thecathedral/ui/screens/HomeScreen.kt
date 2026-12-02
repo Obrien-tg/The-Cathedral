@@ -1,5 +1,6 @@
 package com.obrien.thecathedral.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,14 +25,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.obrien.core.focus.FocusSessionSeed
+import com.obrien.core.focus.PillarProgressEngine
+import com.obrien.core.model.CathedralEntry
 import com.obrien.core.model.Pillar
 import com.obrien.core.model.WeeklyIntention
 import com.obrien.core.ui.components.SunflowerParticle
-import com.obrien.core.focus.PillarProgressEngine
 import com.obrien.thecathedral.data.ScheduleData
 import com.obrien.thecathedral.data.ScheduleShaper
 import com.obrien.thecathedral.domain.usecase.DailyScore
 import com.obrien.thecathedral.model.DailyCounsel
+import com.obrien.thecathedral.model.DailyCounselData
 import com.obrien.thecathedral.ui.components.FidelityHeatmap
 import com.obrien.thecathedral.ui.components.GoldDustPillarContainer
 import com.obrien.thecathedral.ui.theme.AmbientDust
@@ -56,7 +60,7 @@ fun HomeScreen(
     onWeeklyReview: () -> Unit = {},
     onWeeklyIntention: () -> Unit = {},
     onSettings: () -> Unit = {},
-    onStartFocus: (com.obrien.core.focus.FocusSessionSeed) -> Unit = {}
+    onStartFocus: (FocusSessionSeed) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showResetConfirm by remember { mutableStateOf(false) }
@@ -91,7 +95,8 @@ fun HomeScreen(
         onWeeklyIntention = onWeeklyIntention,
         onSettings = onSettings,
         onDismissAccountability = { viewModel.acknowledgeAccountability() },
-        onResetDay = { showResetConfirm = true }
+        onResetDay = { showResetConfirm = true },
+        onStartFocus = onStartFocus
     )
 }
 
@@ -109,7 +114,8 @@ fun HomeScreenContent(
     onWeeklyIntention: () -> Unit = {},
     onSettings: () -> Unit = {},
     onDismissAccountability: () -> Unit = {},
-    onResetDay: () -> Unit = {}
+    onResetDay: () -> Unit = {},
+    onStartFocus: (FocusSessionSeed) -> Unit = {}
 ) {
     if (uiState.showAccountabilityDialog) {
         AlertDialog(
@@ -237,16 +243,20 @@ fun HomeScreenContent(
                         ActivePillarSection(
                             pillar = pillar,
                             isActive = true,
+                            tasks = uiState.activePillarTasks,
                             morningPrompt = uiState.todayCounsel.morningPrompt,
-                            eveningPrompt = uiState.todayCounsel.eveningPrompt
+                            eveningPrompt = uiState.todayCounsel.eveningPrompt,
+                            onStartFocus = onStartFocus
                         )
                     } else {
                         uiState.nextPillar?.let {
                             ActivePillarSection(
                                 pillar = it,
                                 isActive = false,
+                                tasks = emptyList(),
                                 morningPrompt = uiState.todayCounsel.morningPrompt,
-                                eveningPrompt = uiState.todayCounsel.eveningPrompt
+                                eveningPrompt = uiState.todayCounsel.eveningPrompt,
+                                onStartFocus = onStartFocus
                             )
                         } ?: RestSection()
                     }
@@ -385,8 +395,16 @@ fun PurposeSection() {
 }
 
 @Composable
-fun ActivePillarSection(pillar: Pillar, isActive: Boolean, morningPrompt: String? = null, eveningPrompt: String? = null) {
+fun ActivePillarSection(
+    pillar: Pillar,
+    isActive: Boolean,
+    tasks: List<CathedralEntry> = emptyList(),
+    morningPrompt: String? = null,
+    eveningPrompt: String? = null,
+    onStartFocus: (FocusSessionSeed) -> Unit = {}
+) {
     val progressState = remember(pillar) { PillarProgressEngine.calculateProgress(pillar) }
+    val hasUrgentTasks = progressState.fillFraction >= 0.90f && tasks.any { it.body.isNotBlank() }
 
     GoldDustPillarContainer(
         progressState = progressState,
@@ -399,7 +417,7 @@ fun ActivePillarSection(pillar: Pillar, isActive: Boolean, morningPrompt: String
             Text(
                 text = if (isActive) "CURRENT PILLAR" else "UPCOMING PILLAR",
                 style = MaterialTheme.typography.labelSmall,
-                color = CathedralGold
+                color = if (hasUrgentTasks) Color(0xFFFFD54F) else CathedralGold
             )
             Text(
                 text = pillar.name,
@@ -416,6 +434,55 @@ fun ActivePillarSection(pillar: Pillar, isActive: Boolean, morningPrompt: String
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace
             )
+
+            if (tasks.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider(color = CathedralGold.copy(alpha = 0.2f), thickness = 0.5.dp)
+                Spacer(modifier = Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    tasks.forEach { task ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MonasteryBlack.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = task.body,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Parchment,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 2
+                            )
+                            val duration = task.durationMinutes ?: 25
+                            OutlinedButton(
+                                onClick = {
+                                    onStartFocus(
+                                        FocusSessionSeed(
+                                            entryId = task.id,
+                                            taskTitle = task.body,
+                                            pillarId = pillar.id,
+                                            durationMinutes = duration,
+                                            autoStart = true
+                                        )
+                                    )
+                                },
+                                modifier = Modifier.height(32.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = CathedralGold),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.5f))
+                            ) {
+                                Text("▶ ${duration}m", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
 
             val prompt = if (pillar.id == "awakening") morningPrompt else if (pillar.id == "sanctuary") eveningPrompt else null
             if (prompt != null) {

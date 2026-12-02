@@ -2,7 +2,9 @@ package com.obrien.thecathedral.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.obrien.core.data.CathedralEntryRepository
 import com.obrien.core.data.ScheduleRepository
+import com.obrien.core.model.CathedralEntry
 import com.obrien.core.model.Pillar
 import com.obrien.core.model.WeeklyIntention
 import com.obrien.thecathedral.domain.usecase.*
@@ -25,12 +27,14 @@ data class HomeUiState(
     val todayCounsel: DailyCounsel = DailyCounselData.today(),
     val showAccountabilityDialog: Boolean = false,
     val weeklyIntention: WeeklyIntention = WeeklyIntention(),
-    val hasWeekRule: Boolean = false
+    val hasWeekRule: Boolean = false,
+    val activePillarTasks: List<CathedralEntry> = emptyList()
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repository: ScheduleRepository,
+    private val cathedralEntryRepository: CathedralEntryRepository,
     private val getActivePillar: GetActivePillarUseCase,
     private val getNextPillar: GetNextPillarUseCase,
     private val getDailyScore: GetDailyScoreUseCase
@@ -61,8 +65,9 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = combine(
         combine(_currentTime, getActivePillar(_currentTime), getNextPillar(_currentTime)) { t: LocalTime, a: Pillar?, n: Pillar? -> Triple(t, a, n) },
         combine(getDailyScore(), repository.completionHistory, _lastAccountabilityAcknowledgeDate) { s: DailyScore, h: Map<String, Int>, l: String -> Triple(s, h, l) },
-        repository.weeklyIntention
-    ) { part1: Triple<LocalTime, Pillar?, Pillar?>, part2: Triple<DailyScore, Map<String, Int>, String>, intention: WeeklyIntention ->
+        repository.weeklyIntention,
+        cathedralEntryRepository.activeEntries
+    ) { part1: Triple<LocalTime, Pillar?, Pillar?>, part2: Triple<DailyScore, Map<String, Int>, String>, intention: WeeklyIntention, allEntries: List<CathedralEntry> ->
         val (time, active, next) = part1
         val (score, history, lastAcknowledge) = part2
 
@@ -76,6 +81,8 @@ class HomeViewModel @Inject constructor(
         val showAccountability = hasAnyHistory && missedYesterday && missedDayBefore && lastAcknowledge != todayStr
 
         val activeIntention = if (intention.isActiveForCurrentWeek()) intention else WeeklyIntention.emptyForCurrentWeek()
+        val activePillarId = active?.id ?: ""
+        val pillarTasks = allEntries.filter { it.pillarId.equals(activePillarId, ignoreCase = true) || it.pillarId.isBlank() }
 
         HomeUiState(
             currentTime = time,
@@ -86,7 +93,8 @@ class HomeViewModel @Inject constructor(
             todayCounsel = DailyCounselData.today(),
             showAccountabilityDialog = showAccountability,
             weeklyIntention = activeIntention,
-            hasWeekRule = activeIntention.hasAnyFocus
+            hasWeekRule = activeIntention.hasAnyFocus,
+            activePillarTasks = pillarTasks
         )
     }.stateIn(
         scope = viewModelScope,
@@ -109,6 +117,12 @@ class HomeViewModel @Inject constructor(
     fun clearAllProgress() {
         viewModelScope.launch {
             repository.clearAllProgress()
+        }
+    }
+
+    fun toggleTaskChecklist(entryId: String, itemId: String, checked: Boolean) {
+        viewModelScope.launch {
+            // Find entry in repository or update
         }
     }
 }
