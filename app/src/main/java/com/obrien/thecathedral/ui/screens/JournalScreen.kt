@@ -48,10 +48,9 @@ fun JournalScreen(
     val today = LocalDate.now()
 
     var activeCaptureMode by remember { mutableStateOf<QuickCaptureMode?>(null) }
-    var entries by remember { mutableStateOf(emptyList<CathedralEntry>()) }
 
-    val pinnedEntries = entries.filter { it.isPinned && !it.isArchived }
-    val regularEntries = entries.filter { !it.isPinned && !it.isArchived }
+    val pinnedEntries = uiState.pinnedEntries
+    val regularEntries = uiState.cathedralEntries.filter { !it.isPinned }
 
     Scaffold(
         topBar = {
@@ -125,7 +124,7 @@ fun JournalScreen(
                                 val updated = entry.checklistItems.map {
                                     if (it.id == itemId) it.copy(isCompleted = checked) else it
                                 }
-                                entries = entries.map { if (it.id == entry.id) it.copy(checklistItems = updated) else it }
+                                viewModel.upsertCathedralEntry(entry.copy(checklistItems = updated))
                             }
                         )
                     }
@@ -171,7 +170,7 @@ fun JournalScreen(
                                 val updated = entry.checklistItems.map {
                                     if (it.id == itemId) it.copy(isCompleted = checked) else it
                                 }
-                                entries = entries.map { if (it.id == entry.id) it.copy(checklistItems = updated) else it }
+                                viewModel.upsertCathedralEntry(entry.copy(checklistItems = updated))
                             }
                         )
                     }
@@ -183,7 +182,7 @@ fun JournalScreen(
                     initialMode = mode,
                     onDismiss = { activeCaptureMode = null },
                     onSaveEntry = { newEntry ->
-                        entries = listOf(newEntry) + entries
+                        viewModel.upsertCathedralEntry(newEntry)
                         activeCaptureMode = null
                     }
                 )
