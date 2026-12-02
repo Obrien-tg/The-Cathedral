@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,13 +21,28 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.obrien.core.model.EdgeType
 import com.obrien.core.model.GraphNodeType
 import com.obrien.core.model.MindMapEdge
 import com.obrien.core.model.MindMapNode
 import com.obrien.thecathedral.ui.theme.*
 import kotlin.math.cos
 import kotlin.math.sin
+
+data class PillarCoreDef(
+    val id: String,
+    val name: String,
+    val iconVector: androidx.compose.ui.graphics.vector.ImageVector,
+    val angleDeg: Float
+)
+
+val SACRED_PILLARS = listOf(
+    PillarCoreDef("awakening", "Awakening", Icons.Rounded.WbSunny, 0f),
+    PillarCoreDef("forge", "Techne (Forge)", Icons.Rounded.Build, 60f),
+    PillarCoreDef("archive", "Historia (Archive)", Icons.Rounded.Book, 120f),
+    PillarCoreDef("grind", "Study (Grind)", Icons.Rounded.Psychology, 180f),
+    PillarCoreDef("gymnos", "Gymnos (Body)", Icons.Rounded.FitnessCenter, 240f),
+    PillarCoreDef("sophia", "Sophia (Sanctuary)", Icons.Rounded.SelfImprovement, 300f)
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,6 +56,7 @@ fun ObsidianGraphCanvas(
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
     var selectedNode by remember { mutableStateOf<MindMapNode?>(null) }
+    var focusedPillarId by remember { mutableStateOf<String?>(null) }
 
     Box(
         modifier = modifier
@@ -56,46 +74,41 @@ fun ObsidianGraphCanvas(
             translate(left = offsetX, top = offsetY) {
                 scale(scaleX = zoom, scaleY = zoom, pivot = center) {
                     val centerOffset = center
+                    val hexRadius = 240f
 
-                    // Draw background grid dots
-                    val gridSize = 80f
-                    val left = -offsetX - size.width
-                    val top = -offsetY - size.height
-                    val right = left + size.width * 3
-                    val bottom = top + size.height * 3
-
-                    var x = left - (left % gridSize)
-                    while (x < right) {
-                        var y = top - (top % gridSize)
-                        while (y < bottom) {
-                            drawCircle(Color.White.copy(alpha = 0.04f), radius = 1.5f, center = Offset(x, y))
-                            y += gridSize
-                        }
-                        x += gridSize
-                    }
-
-                    // Layout nodes in a radial constellation if positions are 0
-                    val radiusStep = 180f
-                    val placedNodes = nodes.mapIndexed { index, node ->
-                        if (node.posX != 0f && node.posY != 0f) {
-                            node to Offset(node.posX, node.posY)
-                        } else {
-                            val angle = (index * 2.0 * Math.PI / nodes.size.coerceAtLeast(1)).toFloat()
-                            val ring = (index % 3 + 1) * radiusStep
-                            val px = centerOffset.x + ring * cos(angle)
-                            val py = centerOffset.y + ring * sin(angle)
-                            node to Offset(px, py)
-                        }
+                    // 1. Calculate Positions for 6 Sacred Pillars in Hex Ring
+                    val pillarPositions = SACRED_PILLARS.mapIndexed { _, pillar ->
+                        val rad = Math.toRadians(pillar.angleDeg.toDouble())
+                        val px = centerOffset.x + hexRadius * cos(rad).toFloat()
+                        val py = centerOffset.y + hexRadius * sin(rad).toFloat()
+                        pillar.id to Offset(px, py)
                     }.toMap()
 
-                    // Draw Edges (Filaments)
+                    // 2. Calculate Positions for Nodes & Satellites
+                    val placedNodes = mutableMapOf<String, Offset>()
+                    nodes.forEachIndexed { index, node ->
+                        val parentPillarId = node.pillarId.ifBlank { SACRED_PILLARS[index % SACRED_PILLARS.size].id }
+                        val pillarPos = pillarPositions[parentPillarId] ?: centerOffset
+
+                        if (node.type == GraphNodeType.PILLAR_CORE || SACRED_PILLARS.any { it.id == node.id }) {
+                            pillarPositions[node.id]?.let { placedNodes[node.id] = it }
+                        } else {
+                            val satelliteAngle = (index * 45.0 * Math.PI / 180.0).toFloat()
+                            val orbitDist = 110f + (index % 3) * 40f
+                            val sx = pillarPos.x + orbitDist * cos(satelliteAngle)
+                            val sy = pillarPos.y + orbitDist * sin(satelliteAngle)
+                            placedNodes[node.id] = Offset(sx, sy)
+                        }
+                    }
+
+                    // 3. Draw Filaments (Edges)
                     edges.forEach { edge ->
-                        val srcPos = placedNodes[nodes.find { it.id == edge.sourceId }]
-                        val tgtPos = placedNodes[nodes.find { it.id == edge.targetId }]
+                        val srcPos = placedNodes[edge.sourceId]
+                        val tgtPos = placedNodes[edge.targetId]
                         if (srcPos != null && tgtPos != null) {
                             val isHighlighted = selectedNode?.id == edge.sourceId || selectedNode?.id == edge.targetId
                             val stroke = if (isHighlighted) 2.5.dp.toPx() else 1.dp.toPx()
-                            val color = if (isHighlighted) ChampagneGold.copy(alpha = 0.8f) else CathedralGold.copy(alpha = 0.22f)
+                            val color = if (isHighlighted) ChampagneGold.copy(alpha = 0.85f) else CathedralGold.copy(alpha = 0.22f)
 
                             drawLine(
                                 color = color,
@@ -106,47 +119,79 @@ fun ObsidianGraphCanvas(
                         }
                     }
 
-                    // Draw Nodes
-                    placedNodes.forEach { (node, pos) ->
+                    pillarPositions.forEach { (_, pos) ->
+                        drawLine(
+                            color = CathedralGold.copy(alpha = 0.12f),
+                            start = centerOffset,
+                            end = pos,
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    }
+
+                    // 4. Draw 6 Sacred Pillar Cores
+                    SACRED_PILLARS.forEach { pillar ->
+                        val pos = pillarPositions[pillar.id] ?: centerOffset
+                        val isFocused = focusedPillarId == pillar.id
+                        val coreRadius = 38f
+
+                        drawCircle(
+                            color = CathedralGold.copy(alpha = if (isFocused) 0.5f else 0.2f),
+                            radius = coreRadius + 8f,
+                            center = pos
+                        )
+
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(ObsidianCard, MonasteryBlack),
+                                center = pos,
+                                radius = coreRadius
+                            ),
+                            radius = coreRadius,
+                            center = pos
+                        )
+
+                        drawCircle(
+                            color = if (isFocused) ChampagneGold else CathedralGold,
+                            radius = coreRadius,
+                            center = pos,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
+                        )
+                    }
+
+                    // 5. Draw Satellite / Formation Nodes
+                    placedNodes.forEach { (nodeId, pos) ->
+                        if (SACRED_PILLARS.any { it.id == nodeId }) return@forEach
+                        val node = nodes.find { it.id == nodeId } ?: return@forEach
                         val isSelected = selectedNode?.id == node.id
-                        val baseRadius = when (node.type) {
-                            GraphNodeType.PILLAR_CORE -> 28f
+
+                        val nodeRadius = when (node.type) {
                             GraphNodeType.FORMATION_ANCHOR -> 20f
-                            GraphNodeType.BOOK_SOURCE -> 24f
-                            else -> 16f
+                            GraphNodeType.BOOK_SOURCE -> 22f
+                            else -> 14f
                         }
-                        val nodeRadius = baseRadius * (1f + node.masterScore * 0.4f)
 
                         val nodeColor = when (node.type) {
-                            GraphNodeType.PILLAR_CORE -> CathedralGold
                             GraphNodeType.BOOK_SOURCE -> ChampagneGold
                             GraphNodeType.BOOK_LESSON -> AntiqueGold
                             else -> MutedStone
                         }
 
-                        // Outer Glow if selected
                         if (isSelected) {
                             drawCircle(
-                                color = ChampagneGold.copy(alpha = 0.4f),
-                                radius = nodeRadius + 10f,
+                                color = ChampagneGold.copy(alpha = 0.5f),
+                                radius = nodeRadius + 8f,
                                 center = pos
                             )
                         }
 
-                        // Node Core Fill
                         drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(nodeColor, MonasteryBlack),
-                                center = pos,
-                                radius = nodeRadius
-                            ),
+                            color = nodeColor,
                             radius = nodeRadius,
                             center = pos
                         )
 
-                        // Outline
                         drawCircle(
-                            color = if (isSelected) ChampagneGold else CathedralGold.copy(alpha = 0.6f),
+                            color = CathedralGold.copy(alpha = 0.6f),
                             radius = nodeRadius,
                             center = pos,
                             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
@@ -156,7 +201,7 @@ fun ObsidianGraphCanvas(
             }
         }
 
-        // Selected Node Inspection Sheet / Bottom Overlay
+        // Bottom Inspection Sheet
         selectedNode?.let { node ->
             Surface(
                 modifier = Modifier
