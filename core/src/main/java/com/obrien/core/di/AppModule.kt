@@ -10,6 +10,8 @@ import com.obrien.core.data.JournalDatabase
 import com.obrien.core.data.MIGRATION_1_2
 import com.obrien.core.data.MIGRATION_2_3
 import com.obrien.core.data.MIGRATION_3_4
+import com.obrien.core.data.MIGRATION_4_5
+import com.obrien.core.data.MindMapDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -34,7 +36,7 @@ object CoreModule {
             JournalDatabase::class.java,
             "journal_database"
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .fallbackToDestructiveMigration()
             .build()
 
@@ -46,4 +48,7 @@ object CoreModule {
 
     @Provides
     fun provideCathedralEntryDao(db: JournalDatabase): CathedralEntryDao = db.cathedralEntryDao()
+
+    @Provides
+    fun provideMindMapDao(db: JournalDatabase): MindMapDao = db.mindMapDao()
 }

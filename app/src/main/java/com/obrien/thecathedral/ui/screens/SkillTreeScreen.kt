@@ -14,13 +14,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.obrien.core.model.GraphNodeType
+import com.obrien.core.model.MindMapNode
 import com.obrien.core.model.SkillNode
 import com.obrien.core.model.SkillProgress
 import com.obrien.thecathedral.model.SkillTreeData
-import com.obrien.thecathedral.ui.skilltree.SkillEdge
-import com.obrien.thecathedral.ui.skilltree.SkillNode as UiSkillNode
-import com.obrien.thecathedral.ui.skilltree.SkillTreeGraph
-import com.obrien.thecathedral.ui.skilltree.SkillTreeLayout
+import com.obrien.thecathedral.ui.skilltree.ObsidianGraphCanvas
 import com.obrien.thecathedral.ui.theme.*
 import com.obrien.thecathedral.viewmodel.SkillTreeViewModel
 
@@ -39,7 +38,7 @@ fun SkillTreeScreen(
             TopAppBar(
                 title = {
                     Text(
-                        "Formation Path",
+                        "Obsidian Formation Graph",
                         color = CathedralGold,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -62,30 +61,29 @@ fun SkillTreeScreen(
                 .padding(padding)
                 .fillMaxSize()
         ) {
-            val progressMap = uiState.skillProgress.associateBy { it.nodeId }
-
-            SkillTreeGraph(
-                nodes = SkillTreeData.nodes.map { node ->
-                    val prog = progressMap[node.id]
-                    UiSkillNode(
-                        id = node.id,
-                        name = node.title,
-                        position = SkillTreeLayout.positionFor(node.id),
-                        unlocked = prog?.unlocked ?: false,
-                        completed = prog?.completed ?: false,
-                        pillar = node.pillar,
-                        progress = prog?.progress ?: 0f,
-                        tier = node.tier,
-                        description = node.description
+            val defaultNodes = remember(uiState.skillProgress) {
+                SkillTreeData.nodes.map { skillNode ->
+                    MindMapNode(
+                        id = skillNode.id,
+                        label = skillNode.title,
+                        detailText = skillNode.description,
+                        type = GraphNodeType.FORMATION_ANCHOR,
+                        pillarId = skillNode.pillar,
+                        masterScore = if (uiState.skillProgress.find { it.nodeId == skillNode.id }?.completed == true) 1f else 0.2f
                     )
-                },
-                edges = SkillTreeData.edges.map { SkillEdge(it.from, it.to) },
-                onNodeClick = { nodeId -> viewModel.selectNode(nodeId) }
+                }
+            }
+
+            ObsidianGraphCanvas(
+                nodes = uiState.mindMapNodes.ifEmpty { defaultNodes },
+                edges = uiState.mindMapEdges,
+                onNodeSelected = { node -> viewModel.selectNode(node.id) },
+                modifier = Modifier.fillMaxSize()
             )
 
             // Subtle hint at the bottom
             Text(
-                text = "Tap a node to inspect · Pinch to zoom",
+                text = "Pan & Pinch to zoom · Tap node to inspect",
                 color = Parchment.copy(alpha = 0.35f),
                 fontSize = 11.sp,
                 modifier = Modifier
@@ -144,7 +142,6 @@ private fun NodeDetailContent(
             .padding(horizontal = 24.dp)
             .padding(bottom = 32.dp)
     ) {
-        // Status chip
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -170,7 +167,6 @@ private fun NodeDetailContent(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Title
         Text(
             text = node.title,
             color = CathedralGold,
@@ -180,7 +176,6 @@ private fun NodeDetailContent(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Description
         if (node.description.isNotBlank()) {
             Text(
                 text = node.description,
@@ -191,7 +186,6 @@ private fun NodeDetailContent(
             Spacer(modifier = Modifier.height(20.dp))
         }
 
-        // Overall progress bar
         Text(
             text = "Overall Progress",
             color = MutedStone,
@@ -216,7 +210,6 @@ private fun NodeDetailContent(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        // Requirements breakdown
         Text(
             text = "Requirements",
             color = MutedStone,
@@ -247,7 +240,6 @@ private fun NodeDetailContent(
             )
         }
 
-        // Locked message
         if (!unlocked) {
             Spacer(modifier = Modifier.height(20.dp))
             val parents = SkillTreeData.parentsOf(node.id)

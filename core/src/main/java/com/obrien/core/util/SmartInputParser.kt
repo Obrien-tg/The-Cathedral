@@ -12,6 +12,7 @@ data class SmartInputResult(
     val parsedTime: String? = null,            // e.g. "14:00"
     val parsedDurationMinutes: Int? = null,     // e.g. 45
     val matchedPillarId: String? = null,        // e.g. "deep_work"
+    val wikiLinks: List<String> = emptyList(),  // e.g. ["Stoicism", "The Odyssey"]
     val tokens: List<ParsedToken> = emptyList()
 )
 
@@ -19,6 +20,7 @@ object SmartInputParser {
 
     private val TIME_REGEX = Regex("""(?i)\b(?:at\s+)?([0-1]?[0-9]|2[0-3]):([0-5][0-9])\b|\b(?:at\s+)?(1[0-2]|[1-9])\s*(am|pm)\b""")
     private val DURATION_REGEX = Regex("""(?i)\b(?:for\s+)?(\d+)\s*(m|min|mins|minutes|h|hr|hrs|hours)\b""")
+    private val WIKI_LINK_REGEX = Regex("""\[\[(.*?)\]\]""")
 
     private val PILLAR_KEYWORDS = mapOf(
         "awakening" to "awakening",
@@ -48,6 +50,21 @@ object SmartInputParser {
         var parsedTime: String? = null
         var parsedDuration: Int? = null
         var matchedPillarId: String? = null
+        val wikiLinks = mutableListOf<String>()
+
+        // Parse Wiki Links [[...]]
+        val wikiMatches = WIKI_LINK_REGEX.findAll(input)
+        for (match in wikiMatches) {
+            val linkText = match.groupValues[1]
+            wikiLinks.add(linkText)
+            tokens.add(
+                ParsedToken(
+                    rawToken = match.value,
+                    startIndex = match.range.first,
+                    endIndex = match.range.last + 1
+                )
+            )
+        }
 
         // Parse Time
         val timeMatch = TIME_REGEX.find(input)
@@ -107,6 +124,7 @@ object SmartInputParser {
             parsedTime = parsedTime,
             parsedDurationMinutes = parsedDuration,
             matchedPillarId = matchedPillarId,
+            wikiLinks = wikiLinks,
             tokens = tokens
         )
     }

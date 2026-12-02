@@ -2,11 +2,14 @@ package com.obrien.thecathedral.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.obrien.core.data.MindMapDao
 import com.obrien.core.data.ScheduleRepository
-import com.obrien.thecathedral.domain.usecase.GetSkillProgressUseCase
 import com.obrien.core.model.JournalEntry
+import com.obrien.core.model.MindMapEdge
+import com.obrien.core.model.MindMapNode
 import com.obrien.core.model.SkillNode
 import com.obrien.core.model.SkillProgress
+import com.obrien.thecathedral.domain.usecase.GetSkillProgressUseCase
 import com.obrien.thecathedral.model.SkillTreeData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +24,9 @@ data class SkillTreeUiState(
     val historicalCompletions: Map<String, Int> = emptyMap(),
     val totalFocusSessions: Int = 0,
     val journalDays: Int = 0,
-    val selectedNodeId: String? = null
+    val selectedNodeId: String? = null,
+    val mindMapNodes: List<MindMapNode> = emptyList(),
+    val mindMapEdges: List<MindMapEdge> = emptyList()
 ) {
     val selectedNode: SkillNode?
         get() = selectedNodeId?.let { SkillTreeData.nodeById(it) }
@@ -29,7 +34,6 @@ data class SkillTreeUiState(
     val selectedProgress: SkillProgress?
         get() = selectedNodeId?.let { id -> skillProgress.find { it.nodeId == id } }
 
-    /** Human-readable current counts for the selected node */
     fun currentCountsFor(node: SkillNode): Triple<Int, Int, Int> {
         val alarmHits = if (node.requiredAlarmIds.isNotEmpty()) {
             node.requiredAlarmIds.sumOf { historicalCompletions[it] ?: 0 }
@@ -53,7 +57,8 @@ data class SkillTreeUiState(
 @HiltViewModel
 class SkillTreeViewModel @Inject constructor(
     private val getSkillProgress: GetSkillProgressUseCase,
-    private val repository: ScheduleRepository
+    private val repository: ScheduleRepository,
+    private val mindMapDao: MindMapDao
 ) : ViewModel() {
 
     private val _selectedNodeId = MutableStateFlow<String?>(null)
@@ -64,7 +69,7 @@ class SkillTreeViewModel @Inject constructor(
         repository.totalFocusSessions,
         repository.journalEntries,
         _selectedNodeId
-    ) { progress: List<SkillProgress>, historical: Map<String, Int>, focusSessions: Int, journalEntries: List<JournalEntry>, selectedId: String? ->
+    ) { progress, historical, focusSessions, journalEntries, selectedId ->
         SkillTreeUiState(
             skillProgress = progress,
             historicalCompletions = historical,
@@ -72,6 +77,10 @@ class SkillTreeViewModel @Inject constructor(
             journalDays = journalEntries.map { it.date }.toSet().size,
             selectedNodeId = selectedId
         )
+    }.combine(mindMapDao.getAllNodes()) { state, nodes ->
+        state.copy(mindMapNodes = nodes)
+    }.combine(mindMapDao.getAllEdges()) { state, edges ->
+        state.copy(mindMapEdges = edges)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),

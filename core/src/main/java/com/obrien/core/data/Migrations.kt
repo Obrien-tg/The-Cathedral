@@ -118,3 +118,36 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         )
     }
 }
+
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `mind_map_nodes` (
+                `id` TEXT NOT NULL,
+                `label` TEXT NOT NULL,
+                `detailText` TEXT,
+                `type` TEXT NOT NULL DEFAULT 'FORMATION_ANCHOR',
+                `pillarId` TEXT NOT NULL DEFAULT '',
+                `masterScore` REAL NOT NULL DEFAULT 0.0,
+                `wikiTags` TEXT NOT NULL DEFAULT '[]',
+                `posX` REAL NOT NULL DEFAULT 0.0,
+                `posY` REAL NOT NULL DEFAULT 0.0,
+                `createdAt` INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `mind_map_edges` (
+                `sourceId` TEXT NOT NULL,
+                `targetId` TEXT NOT NULL,
+                `edgeType` TEXT NOT NULL DEFAULT 'WIKI_LINK',
+                `strength` REAL NOT NULL DEFAULT 1.0,
+                PRIMARY KEY(`sourceId`, `targetId`)
+            )
+            """.trimIndent()
+        )
+    }
+}
