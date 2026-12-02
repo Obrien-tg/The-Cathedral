@@ -260,6 +260,7 @@ fun HomeScreenContent(
                             pillar = pillar,
                             isActive = true,
                             tasks = uiState.activePillarTasks,
+                            completedAlarms = uiState.completedAlarms,
                             morningPrompt = uiState.todayCounsel.morningPrompt,
                             eveningPrompt = uiState.todayCounsel.eveningPrompt,
                             onStartFocus = onStartFocus
@@ -270,6 +271,7 @@ fun HomeScreenContent(
                                 pillar = it,
                                 isActive = false,
                                 tasks = emptyList(),
+                                completedAlarms = uiState.completedAlarms,
                                 morningPrompt = uiState.todayCounsel.morningPrompt,
                                 eveningPrompt = uiState.todayCounsel.eveningPrompt,
                                 onStartFocus = onStartFocus
@@ -415,11 +417,14 @@ fun ActivePillarSection(
     pillar: Pillar,
     isActive: Boolean,
     tasks: List<CathedralEntry> = emptyList(),
+    completedAlarms: Set<String> = emptySet(),
     morningPrompt: String? = null,
     eveningPrompt: String? = null,
     onStartFocus: (FocusSessionSeed) -> Unit = {}
 ) {
-    val progressState = remember(pillar) { PillarProgressEngine.calculateProgress(pillar) }
+    val progressState = remember(pillar, completedAlarms) { 
+        PillarProgressEngine.calculateProgress(pillar, completedAlarms = completedAlarms) 
+    }
     val hasUrgentTasks = progressState.fillFraction >= 0.90f && tasks.any { it.body.isNotBlank() }
 
     GoldDustPillarContainer(

@@ -20,7 +20,8 @@ object PillarProgressEngine {
 
     fun calculateProgress(
         pillar: Pillar,
-        now: LocalTime = LocalTime.now()
+        now: LocalTime = LocalTime.now(),
+        completedAlarms: Set<String> = emptySet()
     ): PillarProgressState {
         val times = parseTimeRange(pillar.timeRange)
             ?: return PillarProgressState(
@@ -35,6 +36,14 @@ object PillarProgressEngine {
         val startSec = start.toSecondOfDay()
         val endSec = end.toSecondOfDay()
 
+        val totalAlarms = pillar.alarms.size
+        val completedCount = pillar.alarms.count { it.id in completedAlarms }
+        val completionFraction = if (totalAlarms > 0) {
+            completedCount.toFloat() / totalAlarms.toFloat()
+        } else {
+            1f
+        }
+
         return when {
             nowSec < startSec -> {
                 PillarProgressState(
@@ -45,22 +54,26 @@ object PillarProgressEngine {
                 )
             }
             nowSec >= endSec -> {
+                val isComplete = completionFraction >= 1.0f || (totalAlarms == 0)
+                val status = if (isComplete) PillarStatus.COMPLETE else PillarStatus.MISSED
+                val finalFill = (0.4f * 1.0f) + (0.6f * completionFraction)
                 PillarProgressState(
                     pillarId = pillar.id,
-                    status = PillarStatus.COMPLETE,
-                    fillFraction = 1f,
+                    status = status,
+                    fillFraction = finalFill.coerceIn(0f, 1f),
                     remainingMillis = 0L
                 )
             }
             else -> {
                 val duration = (endSec - startSec).toFloat()
                 val elapsed = (nowSec - startSec).toFloat()
-                val fraction = if (duration > 0) (elapsed / duration).coerceIn(0f, 1f) else 1f
+                val timeFraction = if (duration > 0) (elapsed / duration).coerceIn(0f, 1f) else 1f
+                val fill = (0.4f * timeFraction) + (0.6f * completionFraction)
                 val remaining = ((endSec - nowSec) * 1000L).coerceAtLeast(0L)
                 PillarProgressState(
                     pillarId = pillar.id,
                     status = PillarStatus.ACTIVE,
-                    fillFraction = fraction,
+                    fillFraction = fill.coerceIn(0f, 1f),
                     remainingMillis = remaining
                 )
             }
@@ -69,12 +82,13 @@ object PillarProgressEngine {
 
     fun observePillarProgress(
         pillar: Pillar,
+        completedAlarms: Set<String> = emptySet(),
         periodMillis: Long = 1000L
     ): Flow<PillarProgressState> = flow {
         var wasActive = false
 
         while (true) {
-            val progress = calculateProgress(pillar)
+            val progress = calculateProgress(pillar, completedAlarms = completedAlarms)
             val isTransition = wasActive && progress.status == PillarStatus.COMPLETE
             wasActive = progress.status == PillarStatus.ACTIVE
 

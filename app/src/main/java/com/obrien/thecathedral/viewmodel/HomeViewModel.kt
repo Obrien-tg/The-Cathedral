@@ -28,7 +28,8 @@ data class HomeUiState(
     val showAccountabilityDialog: Boolean = false,
     val weeklyIntention: WeeklyIntention = WeeklyIntention(),
     val hasWeekRule: Boolean = false,
-    val activePillarTasks: List<CathedralEntry> = emptyList()
+    val activePillarTasks: List<CathedralEntry> = emptyList(),
+    val completedAlarms: Set<String> = emptySet()
 )
 
 @HiltViewModel
@@ -66,8 +67,9 @@ class HomeViewModel @Inject constructor(
         combine(_currentTime, getActivePillar(_currentTime), getNextPillar(_currentTime)) { t: LocalTime, a: Pillar?, n: Pillar? -> Triple(t, a, n) },
         combine(getDailyScore(), repository.completionHistory, _lastAccountabilityAcknowledgeDate) { s: DailyScore, h: Map<String, Int>, l: String -> Triple(s, h, l) },
         repository.weeklyIntention,
-        cathedralEntryRepository.activeEntries
-    ) { part1: Triple<LocalTime, Pillar?, Pillar?>, part2: Triple<DailyScore, Map<String, Int>, String>, intention: WeeklyIntention, allEntries: List<CathedralEntry> ->
+        cathedralEntryRepository.activeEntries,
+        repository.completedAlarms
+    ) { part1: Triple<LocalTime, Pillar?, Pillar?>, part2: Triple<DailyScore, Map<String, Int>, String>, intention: WeeklyIntention, allEntries: List<CathedralEntry>, completedAlarms: Set<String> ->
         val (time, active, next) = part1
         val (score, history, lastAcknowledge) = part2
 
@@ -94,7 +96,8 @@ class HomeViewModel @Inject constructor(
             showAccountabilityDialog = showAccountability,
             weeklyIntention = activeIntention,
             hasWeekRule = activeIntention.hasAnyFocus,
-            activePillarTasks = pillarTasks
+            activePillarTasks = pillarTasks,
+            completedAlarms = completedAlarms
         )
     }.stateIn(
         scope = viewModelScope,
