@@ -120,6 +120,12 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun saveWeeklyIntention(intention: WeeklyIntention) {
+        viewModelScope.launch {
+            repository.saveWeeklyIntention(intention)
+        }
+    }
+
     fun toggleTaskChecklist(entryId: String, itemId: String, checked: Boolean) {
         viewModelScope.launch {
             // Find entry in repository or update

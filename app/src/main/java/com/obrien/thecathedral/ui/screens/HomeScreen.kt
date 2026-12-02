@@ -17,6 +17,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -41,7 +43,9 @@ import com.obrien.thecathedral.ui.components.GoldDustPillarContainer
 import com.obrien.thecathedral.ui.theme.AmbientDust
 import com.obrien.thecathedral.ui.theme.Bronze
 import com.obrien.thecathedral.ui.theme.CathedralGold
+import com.obrien.thecathedral.ui.theme.ChampagneGold
 import com.obrien.thecathedral.ui.theme.MonasteryBlack
+import com.obrien.thecathedral.ui.theme.ObsidianCard
 import com.obrien.thecathedral.ui.theme.Parchment
 import com.obrien.thecathedral.ui.theme.TheCathedralTheme
 import com.obrien.thecathedral.ui.theme.glassCard
@@ -64,6 +68,7 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showResetConfirm by remember { mutableStateOf(false) }
+    var showWeeklyRuleSheet by remember { mutableStateOf(false) }
 
     if (showResetConfirm) {
         AlertDialog(
@@ -83,6 +88,17 @@ fun HomeScreen(
         )
     }
 
+    if (showWeeklyRuleSheet) {
+        com.obrien.thecathedral.ui.components.WeeklyRuleSheet(
+            initialDecree = uiState.weeklyIntention.techneFocus,
+            onDismiss = { showWeeklyRuleSheet = false },
+            onSealRule = { decree, _ ->
+                viewModel.saveWeeklyIntention(WeeklyIntention(techneFocus = decree))
+                showWeeklyRuleSheet = false
+            }
+        )
+    }
+
     HomeScreenContent(
         modifier = modifier,
         uiState = uiState,
@@ -92,7 +108,7 @@ fun HomeScreen(
         onPhilosophy = onPhilosophy,
         onSkillTree = onSkillTree,
         onWeeklyReview = onWeeklyReview,
-        onWeeklyIntention = onWeeklyIntention,
+        onWeeklyIntention = { showWeeklyRuleSheet = true },
         onSettings = onSettings,
         onDismissAccountability = { viewModel.acknowledgeAccountability() },
         onResetDay = { showResetConfirm = true },
@@ -642,63 +658,83 @@ private fun WeekRuleCard(
     intention: WeeklyIntention,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(16.dp)
+    var isExpanded by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, if (hasWeekRule) CathedralGold.copy(alpha = 0.35f) else Bronze.copy(alpha = 0.45f), shape)
-            .clickable(onClick = onClick)
+            .animateContentSize(animationSpec = spring(dampingRatio = 0.6f))
+            .border(
+                width = 1.dp,
+                color = if (hasWeekRule) CathedralGold.copy(alpha = 0.65f) else Bronze.copy(alpha = 0.45f),
+                shape = shape
+            )
+            .background(ObsidianCard, shape)
+            .clickable(onClick = { isExpanded = !isExpanded })
             .padding(16.dp)
     ) {
-        Text(
-            text = if (hasWeekRule) "THIS WEEK'S RULE" else "SET THIS WEEK'S RULE",
-            color = CathedralGold,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.sp,
-            style = MaterialTheme.typography.labelSmall
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (hasWeekRule) "THIS WEEK'S RULE" else "THE WEEK AWAITS ITS RULE",
+                color = CathedralGold,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                style = MaterialTheme.typography.labelSmall
+            )
+            if (hasWeekRule) {
+                Text(
+                    text = "4 days remaining",
+                    color = ChampagneGold.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 10.sp
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(8.dp))
         if (!hasWeekRule) {
             Text(
-                text = "Name what you are building, reading, and researching. The schedule will speak those names.",
+                text = "One binding law to govern your six pillars this week.",
                 color = Parchment.copy(alpha = 0.75f),
                 style = MaterialTheme.typography.bodyMedium,
-                lineHeight = 20.sp
+                lineHeight = 20.sp,
+                fontFamily = FontFamily.Serif
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Tap to set →",
-                color = CathedralGold.copy(alpha = 0.8f),
-                style = MaterialTheme.typography.labelMedium
-            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = onClick,
+                colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("+ Inscribe This Week's Rule", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            }
         } else {
-            val rows = ScheduleShaper.focusSummary(intention)
-            rows.forEach { (label, value) ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = label,
-                        color = Bronze,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.width(72.dp)
-                    )
-                    Text(
-                        text = value,
-                        color = Parchment.copy(alpha = 0.9f),
-                        style = MaterialTheme.typography.bodySmall
-                    )
+            Text(
+                text = intention.techneFocus.ifBlank { "Protect your focus and honor the Sacred Pillars." },
+                color = Parchment,
+                style = MaterialTheme.typography.bodyMedium,
+                fontFamily = FontFamily.Serif,
+                lineHeight = 22.sp
+            )
+            if (isExpanded) {
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = CathedralGold.copy(alpha = 0.2f))
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Amplified Pillars: Awakening, Forge (Techne)",
+                    color = CathedralGold.copy(alpha = 0.8f),
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(onClick = onClick) {
+                    Text("Revise Rule →", color = CathedralGold, fontSize = 12.sp)
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Tap to revise →",
-                color = CathedralGold.copy(alpha = 0.7f),
-                style = MaterialTheme.typography.labelSmall
-            )
         }
     }
 }
