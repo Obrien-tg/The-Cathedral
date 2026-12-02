@@ -182,6 +182,22 @@ fun SettingsScreen(
                     modifier = Modifier.padding(top = 8.dp)
                 )
             }
+
+            SettingsSection(title = "DIAGNOSTICS") {
+                Button(
+                    onClick = { throw RuntimeException("Test Crash") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.Red.copy(alpha = 0.15f),
+                        contentColor = Color(0xFFEF5350)
+                    ),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text("TEST CRASH", fontWeight = FontWeight.Bold)
+                }
+            }
             
             Spacer(modifier = Modifier.height(48.dp))
             

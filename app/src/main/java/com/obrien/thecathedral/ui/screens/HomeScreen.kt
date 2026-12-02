@@ -371,7 +371,7 @@ fun PurposeSection() {
         Text(
             text = ScheduleData.PURPOSE_STATEMENT,
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = Parchment,
             textAlign = TextAlign.Center,
             fontFamily = FontFamily.Serif,
             lineHeight = 28.sp
@@ -395,7 +395,7 @@ fun ActivePillarSection(pillar: Pillar, isActive: Boolean, morningPrompt: String
             Text(
                 text = if (isActive) "CURRENT PILLAR" else "UPCOMING PILLAR",
                 style = MaterialTheme.typography.labelSmall,
-                color = CathedralGold.copy(alpha = 0.7f)
+                color = CathedralGold
             )
             Text(
                 text = pillar.name,
@@ -408,7 +408,8 @@ fun ActivePillarSection(pillar: Pillar, isActive: Boolean, morningPrompt: String
             Text(
                 text = pillar.timeRange,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = CathedralGold,
+                fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace
             )
 
@@ -420,14 +421,14 @@ fun ActivePillarSection(pillar: Pillar, isActive: Boolean, morningPrompt: String
                 Text(
                     text = "CONTEMPLATION",
                     style = MaterialTheme.typography.labelSmall,
-                    color = CathedralGold.copy(alpha = 0.5f),
+                    color = CathedralGold.copy(alpha = 0.85f),
                     letterSpacing = 1.sp
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = prompt,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = Parchment,
                     textAlign = TextAlign.Center,
                     fontStyle = FontStyle.Italic,
                     fontFamily = FontFamily.Serif
@@ -451,12 +452,12 @@ fun NextPillarSection(pillar: Pillar) {
             Text(
                 text = "NEXT PILLAR",
                 style = MaterialTheme.typography.labelSmall,
-                color = CathedralGold.copy(alpha = 0.5f)
+                color = CathedralGold.copy(alpha = 0.85f)
             )
             Text(
                 text = pillar.name,
                 style = MaterialTheme.typography.headlineSmall,
-                color = CathedralGold.copy(alpha = 0.8f),
+                color = CathedralGold,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Serif
             )
@@ -464,7 +465,7 @@ fun NextPillarSection(pillar: Pillar) {
             Text(
                 text = pillar.timeRange,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                color = Parchment,
                 fontFamily = FontFamily.Monospace
             )
         }
@@ -485,12 +486,12 @@ fun RestSection() {
             Text(
                 text = "THE SANCTUARY",
                 style = MaterialTheme.typography.labelSmall,
-                color = CathedralGold.copy(alpha = 0.5f)
+                color = CathedralGold.copy(alpha = 0.85f)
             )
             Text(
                 text = "Rest. The day is done.",
                 style = MaterialTheme.typography.headlineSmall,
-                color = CathedralGold.copy(alpha = 0.6f),
+                color = CathedralGold,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Serif
             )
@@ -498,7 +499,7 @@ fun RestSection() {
             Text(
                 text = ScheduleData.MANTRA,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
+                color = Parchment,
                 textAlign = TextAlign.Center,
                 fontFamily = FontFamily.Serif
             )

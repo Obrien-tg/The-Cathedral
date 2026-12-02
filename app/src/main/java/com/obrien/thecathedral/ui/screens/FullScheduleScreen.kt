@@ -38,6 +38,7 @@ import com.obrien.core.model.Alarm
 import com.obrien.core.model.Pillar
 import com.obrien.core.model.PillarStatus
 import com.obrien.thecathedral.ui.theme.CathedralGold
+import com.obrien.thecathedral.ui.theme.Parchment
 import com.obrien.thecathedral.ui.theme.MonasteryBlack
 import com.obrien.thecathedral.ui.theme.RitualMiss
 import com.obrien.thecathedral.ui.theme.RitualSuccess
@@ -138,7 +139,8 @@ fun PillarItem(
                     Text(
                         text = pillar.timeRange,
                         style = MaterialTheme.typography.labelSmall,
-                        color = CathedralGold.copy(alpha = 0.7f),
+                        color = CathedralGold,
+                        fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace
                     )
                     Text(
@@ -210,8 +212,8 @@ fun AlarmDetail(
         PillarStatus.SKIPPED -> Color.Gray.copy(alpha = 0.6f)
         PillarStatus.MISSED -> RitualMiss
         PillarStatus.ACTIVE -> CathedralGold
-        PillarStatus.PENDING -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
-        else -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f)
+        PillarStatus.PENDING -> Parchment.copy(alpha = 0.8f)
+        else -> Parchment.copy(alpha = 0.8f)
     }
 
     Box(contentAlignment = Alignment.Center) {
@@ -284,9 +286,9 @@ fun AlarmDetail(
                     text = "• $task",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (isCompleted || isSkipped)
-                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.3f)
+                        Parchment.copy(alpha = 0.4f)
                     else
-                        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                        Parchment,
                     modifier = Modifier.padding(start = 16.dp, top = 2.dp)
                 )
             }
