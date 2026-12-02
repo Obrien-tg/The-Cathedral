@@ -2,12 +2,14 @@ package com.obrien.core.di
 
 import android.content.Context
 import androidx.room.Room
+import com.obrien.core.data.CathedralEntryDao
 import com.obrien.core.data.DataStoreManager
 import com.obrien.core.data.HomeworkDao
 import com.obrien.core.data.JournalDao
 import com.obrien.core.data.JournalDatabase
 import com.obrien.core.data.MIGRATION_1_2
 import com.obrien.core.data.MIGRATION_2_3
+import com.obrien.core.data.MIGRATION_3_4
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -32,7 +34,7 @@ object CoreModule {
             JournalDatabase::class.java,
             "journal_database"
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .fallbackToDestructiveMigration()
             .build()
 
@@ -41,4 +43,7 @@ object CoreModule {
 
     @Provides
     fun provideHomeworkDao(db: JournalDatabase): HomeworkDao = db.homeworkDao()
+
+    @Provides
+    fun provideCathedralEntryDao(db: JournalDatabase): CathedralEntryDao = db.cathedralEntryDao()
 }

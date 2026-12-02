@@ -27,11 +27,13 @@ import androidx.compose.ui.unit.sp
 import com.obrien.core.model.Pillar
 import com.obrien.core.model.WeeklyIntention
 import com.obrien.core.ui.components.SunflowerParticle
+import com.obrien.core.focus.PillarProgressEngine
 import com.obrien.thecathedral.data.ScheduleData
 import com.obrien.thecathedral.data.ScheduleShaper
 import com.obrien.thecathedral.domain.usecase.DailyScore
 import com.obrien.thecathedral.model.DailyCounsel
 import com.obrien.thecathedral.ui.components.FidelityHeatmap
+import com.obrien.thecathedral.ui.components.GoldDustPillarContainer
 import com.obrien.thecathedral.ui.theme.AmbientDust
 import com.obrien.thecathedral.ui.theme.Bronze
 import com.obrien.thecathedral.ui.theme.CathedralGold
@@ -383,10 +385,11 @@ fun PurposeSection() {
 
 @Composable
 fun ActivePillarSection(pillar: Pillar, isActive: Boolean, morningPrompt: String? = null, eveningPrompt: String? = null) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .glassCard()
+    val progressState = remember(pillar) { PillarProgressEngine.calculateProgress(pillar) }
+
+    GoldDustPillarContainer(
+        progressState = progressState,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier.padding(24.dp),

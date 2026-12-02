@@ -94,3 +94,27 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         )
     }
 }
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `cathedral_entries` (
+                `id` TEXT NOT NULL,
+                `title` TEXT,
+                `body` TEXT NOT NULL DEFAULT '',
+                `type` TEXT NOT NULL DEFAULT 'JOURNAL',
+                `pillarId` TEXT NOT NULL DEFAULT '',
+                `scheduledTime` TEXT,
+                `durationMinutes` INTEGER,
+                `checklistItems` TEXT NOT NULL DEFAULT '[]',
+                `isPinned` INTEGER NOT NULL DEFAULT 0,
+                `isArchived` INTEGER NOT NULL DEFAULT 0,
+                `cardTint` TEXT NOT NULL DEFAULT 'OBSIDIAN',
+                `createdAt` INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+        )
+    }
+}
