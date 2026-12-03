@@ -8,8 +8,11 @@ import com.obrien.core.focus.FocusKind
 import com.obrien.core.model.Pillar
 import com.obrien.core.model.WeeklyIntention
 import com.obrien.thecathedral.domain.usecase.GetActivePillarUseCase
+import com.obrien.thecathedral.model.PillarCodex
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import java.time.LocalTime
 import javax.inject.Inject
 
 @HiltViewModel
@@ -20,26 +23,41 @@ class FocusViewModel @Inject constructor(
     private val getActivePillar: GetActivePillarUseCase
 ) : BaseFocusViewModel(application, repository, cathedralEntryRepository) {
 
-    private val _currentTime = MutableStateFlow(java.time.LocalTime.now())
+    private val _currentTime = MutableStateFlow(LocalTime.now())
 
-    val suggestedPrompt: StateFlow<String> = combine(
-        getActivePillar(_currentTime),
-        repository.weeklyIntention
-    ) { pillar: Pillar?, intention: WeeklyIntention ->
-        when {
-            intention.techneFocus.isNotBlank() -> "Build: ${intention.techneFocus}"
-            pillar?.id == "forge" -> "Deep work — one concrete step"
-            pillar?.id == "archive" -> "Primary source — one claim + one question"
-            else -> "What is the one outcome of this block?"
+    val activePillar: StateFlow<Pillar?> = getActivePillar(_currentTime).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = null
+    )
+
+    init {
+        // Resolve active pillar if not explicitly set by a seed
+        viewModelScope.launch {
+            activePillar.collect { active ->
+                if (active != null && activeEntryId.value == null && targetPillarId.value == "forge") {
+                    targetPillarId.value = active.id.lowercase()
+                }
+            }
         }
+    }
+
+    val dynamicPlaceholder: StateFlow<String> = targetPillarId.map { pid ->
+        val codexPillar = PillarCodex.getById(pid)
+        codexPillar?.recordHint ?: "What will you forge in this session?"
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = "What are you focusing on?"
+        initialValue = "What will you forge in this session?"
     )
 
     fun startDeepWork(target: String, durationMins: Int) {
-        startFocus(FocusKind.DEEP_WORK, target, durationMins, "com.obrien.thecathedral.MainActivity")
+        val currentPillarId = targetPillarId.value.ifBlank { "forge" }
+        val codexTitle = PillarCodex.getById(currentPillarId)?.title ?: "DEEP WORK"
+        val resolvedTarget = target.ifBlank {
+            "$codexTitle · ${durationMins}m Deep Work"
+        }
+        startFocus(FocusKind.DEEP_WORK, resolvedTarget, durationMins, "com.obrien.thecathedral.MainActivity")
     }
 
     fun startMindfulness(durationMins: Int) {

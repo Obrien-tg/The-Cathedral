@@ -11,8 +11,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.obrien.core.data.CathedralEntryRepository
 import com.obrien.core.data.ScheduleRepository
+import com.obrien.core.model.CathedralEntry
+import com.obrien.core.model.EntryType
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 open class BaseFocusViewModel @Inject constructor(
@@ -36,14 +39,19 @@ open class BaseFocusViewModel @Inject constructor(
     private val _sessionCount = MutableStateFlow(0)
     val sessionCount: StateFlow<Int> = _sessionCount.asStateFlow()
 
-    private var activeEntryId: String? = null
+    val targetPillarId = MutableStateFlow("forge")
+    val activeEntryId = MutableStateFlow<String?>(null)
+    val initialDurationMinutes = MutableStateFlow(25)
+
+    val isSessionCompleted = MutableStateFlow(false)
+    val lastSealedEntry = MutableStateFlow<CathedralEntry?>(null)
 
     private var focusService: FocusService? = null
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             val binder = service as FocusService.FocusBinder
             focusService = binder.getService()
-            
+
             viewModelScope.launch {
                 focusService?.timeRemaining?.collect { remaining ->
                     _timeRemaining.value = remaining
@@ -71,14 +79,18 @@ open class BaseFocusViewModel @Inject constructor(
     init {
         val intent = Intent(application, FocusService::class.java)
         application.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
-        
+
         viewModelScope.launch {
             repository.totalFocusSessions.collect { _sessionCount.value = it }
         }
     }
 
     fun applySeed(seed: FocusSessionSeed, mainActivityClass: String) {
-        activeEntryId = seed.entryId
+        activeEntryId.value = seed.entryId
+        if (seed.pillarId.isNotBlank()) {
+            targetPillarId.value = seed.pillarId.lowercase()
+        }
+        initialDurationMinutes.value = seed.durationMinutes
         setDuration(seed.durationMinutes)
         _currentTarget.value = seed.taskTitle
         if (seed.autoStart) {
@@ -86,15 +98,63 @@ open class BaseFocusViewModel @Inject constructor(
         }
     }
 
-    private fun onSessionFinished() {
-        activeEntryId?.let { entryId ->
-            viewModelScope.launch {
-                cathedralEntryRepository.archiveEntry(entryId)
-            }
+    protected open fun onSessionFinished() {
+        sealSessionRecord()
+    }
+
+    fun sealSessionRecord(customNote: String? = null) {
+        val durationMins = initialDurationMinutes.value
+        val rawTarget = customNote?.ifBlank { null } ?: _currentTarget.value
+        val pillarId = targetPillarId.value.ifBlank { "forge" }
+
+        val formattedBody = when {
+            rawTarget.contains("${durationMins}m Deep Work") -> rawTarget
+            rawTarget.isNotBlank() -> "$rawTarget · ${durationMins}m Deep Work"
+            else -> "${pillarId.uppercase()} · ${durationMins}m Deep Work"
+        }
+
+        viewModelScope.launch {
+            val entryId = activeEntryId.value ?: UUID.randomUUID().toString()
+            val entry = CathedralEntry(
+                id = entryId,
+                title = null,
+                body = formattedBody,
+                type = EntryType.TASK,
+                pillarId = pillarId.lowercase(),
+                createdAt = System.currentTimeMillis()
+            )
+            cathedralEntryRepository.upsertEntry(entry)
+            lastSealedEntry.value = entry
+            isSessionCompleted.value = true
+        }
+    }
+
+    fun amendSealedRecord(newBody: String) {
+        val current = lastSealedEntry.value ?: return
+        if (newBody.isBlank()) return
+        viewModelScope.launch {
+            val updated = current.copy(body = newBody.trim())
+            cathedralEntryRepository.upsertEntry(updated)
+            lastSealedEntry.value = updated
+        }
+    }
+
+    fun resetCompletedState() {
+        isSessionCompleted.value = false
+        lastSealedEntry.value = null
+    }
+
+    fun setPillar(pillarId: String) {
+        if (!_isRunning.value) {
+            targetPillarId.value = pillarId.lowercase()
         }
     }
 
     fun startFocus(kind: FocusKind, target: String, durationMins: Int, mainActivityClass: String) {
+        initialDurationMinutes.value = durationMins
+        _currentTarget.value = target
+        resetCompletedState()
+
         val intent = Intent(application, FocusService::class.java).apply {
             action = FocusService.ACTION_START
             putExtra(FocusService.EXTRA_KIND, kind.name)
@@ -124,6 +184,7 @@ open class BaseFocusViewModel @Inject constructor(
     }
 
     fun setDuration(minutes: Int) {
+        initialDurationMinutes.value = minutes
         val intent = Intent(application, FocusService::class.java).apply {
             action = FocusService.ACTION_SET_DURATION
             putExtra(FocusService.EXTRA_MINUTES, minutes)
