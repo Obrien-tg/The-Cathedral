@@ -125,7 +125,18 @@ class MainActivity : ComponentActivity() {
                         composable<ScheduleRoute> {
                             FullScheduleScreen(
                                 viewModel = hiltViewModel(),
-                                onBack = { navController.popBackStack() }
+                                onBack = { navController.popBackStack() },
+                                onStartFocus = { seed ->
+                                    navController.navigate(
+                                        FocusRoute(
+                                            entryId = seed.entryId,
+                                            pillarId = seed.pillarId,
+                                            taskTitle = seed.taskTitle,
+                                            durationMinutes = seed.durationMinutes,
+                                            autoStart = seed.autoStart
+                                        )
+                                    )
+                                }
                             )
                         }
                         composable<FocusRoute> { backStackEntry ->

@@ -1,10 +1,14 @@
 package com.obrien.thecathedral.ui.screens
 
 import androidx.compose.animation.*
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,15 +61,20 @@ fun FocusSetupContent(
 ) {
     var selectedKind by remember { mutableStateOf<FocusKind?>(null) }
     val targetPillarId by viewModel.targetPillarId.collectAsState()
-    val dynamicPlaceholder by viewModel.dynamicPlaceholder.collectAsState()
-    val currentTarget by viewModel.currentTarget.collectAsState()
-    val activeEntryId by viewModel.activeEntryId.collectAsState()
+    val dictatedIntention by viewModel.dictatedIntention.collectAsState()
+    val remainingMinutes by viewModel.remainingPillarMinutes.collectAsState()
+    val activeEntries by viewModel.activeEntries.collectAsState()
 
-    var customTarget by remember(currentTarget) { mutableStateOf(currentTarget) }
+    var customTarget by remember(dictatedIntention) { mutableStateOf(dictatedIntention) }
     var selectedDuration by remember { mutableIntStateOf(25) }
+    var isAdjustFocusExpanded by remember { mutableStateOf(false) }
 
     val activeCodexPillar = remember(targetPillarId) {
         PillarCodex.getById(targetPillarId) ?: PillarCodex.pillars.first()
+    }
+
+    val pillarTasks = remember(targetPillarId, activeEntries) {
+        activeEntries.filter { it.pillarId.equals(targetPillarId, ignoreCase = true) && !it.isArchived }
     }
 
     val haptic = LocalHapticFeedback.current
@@ -92,37 +101,41 @@ fun FocusSetupContent(
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Solemn Pillar Selection Badge
-            Surface(
-                onClick = {
-                    val allPillars = PillarCodex.pillars
-                    val currentIndex = allPillars.indexOfFirst { it.id.equals(targetPillarId, ignoreCase = true) }.coerceAtLeast(0)
-                    val nextIndex = (currentIndex + 1) % allPillars.size
-                    viewModel.setPillar(allPillars[nextIndex].id)
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                },
-                color = CathedralGold.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(20.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.4f))
+            // Time Window Status Line & Pillar Badge
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    color = CathedralGold.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.35f))
                 ) {
                     Text(
-                        text = "PILLAR: ${activeCodexPillar.title}",
+                        text = "${activeCodexPillar.title} · ${remainingMinutes}M REMAINING",
                         color = CathedralGold,
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
+                        letterSpacing = 1.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Default.SwapHoriz,
-                        contentDescription = "Switch Pillar",
-                        tint = CathedralGold,
-                        modifier = Modifier.size(16.dp)
-                    )
+                }
+
+                if (selectedDuration > remainingMinutes && remainingMinutes > 10) {
+                    OutlinedButton(
+                        onClick = {
+                            selectedDuration = remainingMinutes.coerceAtLeast(10)
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.height(28.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ChampagneGold),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text("FIT WINDOW (${remainingMinutes}M)", fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
@@ -161,48 +174,122 @@ fun FocusSetupContent(
                 )
 
                 if (selectedKind == FocusKind.DEEP_WORK) {
-                    if (activeEntryId != null && currentTarget.isNotBlank()) {
-                        Surface(
-                            color = CathedralGold.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.35f))
+                    // Auto-dictated focus intention card with "ADJUST FOCUS" strip
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize(animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy))
+                            .border(1.dp, CathedralGold.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                            .background(ObsidianCard, RoundedCornerShape(14.dp))
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
+                            Text(
+                                text = "AUTO-DICTATED INTENTION",
+                                fontSize = 10.sp,
+                                color = CathedralGold,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.2.sp
+                            )
+                            TextButton(
+                                onClick = { isAdjustFocusExpanded = !isAdjustFocusExpanded },
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.height(24.dp)
+                            ) {
                                 Text(
-                                    text = "SEEDED TASK:",
+                                    text = if (isAdjustFocusExpanded) "CLOSE ▲" else "ADJUST FOCUS ▼",
                                     fontSize = 10.sp,
-                                    color = CathedralGold,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = currentTarget,
-                                    color = Parchment,
-                                    fontSize = 14.sp,
-                                    fontFamily = FontFamily.Serif
+                                    color = ChampagneGold,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
-                    } else {
-                        OutlinedTextField(
-                            value = customTarget,
-                            onValueChange = { customTarget = it },
-                            placeholder = {
-                                Text(dynamicPlaceholder, color = Parchment.copy(alpha = 0.35f), fontSize = 13.sp)
-                            },
-                            label = { Text("What will you forge in this session?", color = CathedralGold.copy(alpha = 0.7f)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = CathedralGold,
-                                unfocusedBorderColor = CathedralGold.copy(alpha = 0.3f),
-                                focusedTextColor = Parchment,
-                                unfocusedTextColor = Parchment
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Serif, fontSize = 14.sp)
+
+                        Text(
+                            text = customTarget.ifBlank { dictatedIntention },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Parchment,
+                            fontFamily = FontFamily.Serif,
+                            lineHeight = 22.sp
                         )
+
+                        if (isAdjustFocusExpanded) {
+                            HorizontalDivider(color = CathedralGold.copy(alpha = 0.2f))
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Text("SWITCH PILLAR:", fontSize = 10.sp, color = CathedralGold.copy(alpha = 0.7f), fontWeight = FontWeight.Bold)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(PillarCodex.pillars) { p ->
+                                    val isSelected = targetPillarId.equals(p.id, ignoreCase = true)
+                                    FilterChip(
+                                        selected = isSelected,
+                                        onClick = {
+                                            viewModel.setPillar(p.id)
+                                            customTarget = ""
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        },
+                                        label = { Text(p.title.substringBefore("·").trim(), fontSize = 10.sp) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = CathedralGold,
+                                            selectedLabelColor = MonasteryBlack,
+                                            containerColor = MonasteryBlack,
+                                            labelColor = Parchment
+                                        )
+                                    )
+                                }
+                            }
+
+                            if (pillarTasks.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text("OR PICK UNCOMPLETED TASK:", fontSize = 10.sp, color = CathedralGold.copy(alpha = 0.7f), fontWeight = FontWeight.Bold)
+                                pillarTasks.take(3).forEach { task ->
+                                    Surface(
+                                        onClick = {
+                                            customTarget = task.body
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        },
+                                        color = MonasteryBlack,
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.3f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = task.body,
+                                            color = Parchment,
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(10.dp),
+                                            fontFamily = FontFamily.Serif,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(4.dp))
+                            OutlinedTextField(
+                                value = customTarget,
+                                onValueChange = { customTarget = it },
+                                placeholder = { Text(activeCodexPillar.recordHint, color = Parchment.copy(alpha = 0.35f), fontSize = 12.sp) },
+                                label = { Text("Custom Focus Override", color = CathedralGold.copy(alpha = 0.7f), fontSize = 11.sp) },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = CathedralGold,
+                                    unfocusedBorderColor = CathedralGold.copy(alpha = 0.3f),
+                                    focusedTextColor = Parchment,
+                                    unfocusedTextColor = Parchment
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Serif, fontSize = 13.sp)
+                            )
+                        }
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
                         text = "DURATION (MINUTES)",
@@ -245,7 +332,7 @@ fun FocusSetupContent(
                 Button(
                     onClick = {
                         if (selectedKind == FocusKind.DEEP_WORK) {
-                            viewModel.startDeepWork(customTarget, selectedDuration)
+                            viewModel.startDeepWork(customTarget.ifBlank { dictatedIntention }, selectedDuration)
                         } else {
                             viewModel.startMindfulness(selectedDuration)
                         }
@@ -560,7 +647,7 @@ private fun PostSessionCeremonyContent(
                         }
                     }
                 }
-            } else if (sealedEntry == null && !isArchiveReading) {
+            } else if (sealedEntry == null) {
                 val promptTitle = when (targetPillarId.lowercase()) {
                     "forge" -> "WHAT WAS FORGED?"
                     "arena" -> "RECORD FROM THE ARENA"

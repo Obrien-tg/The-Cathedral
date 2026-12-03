@@ -9,50 +9,72 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.obrien.thecathedral.data.ScheduleData
+import com.obrien.core.focus.FocusSessionSeed
 import com.obrien.core.model.Alarm
 import com.obrien.core.model.Pillar
 import com.obrien.core.model.PillarStatus
-import com.obrien.thecathedral.ui.theme.CathedralGold
-import com.obrien.thecathedral.ui.theme.Parchment
-import com.obrien.thecathedral.ui.theme.MonasteryBlack
-import com.obrien.thecathedral.ui.theme.RitualMiss
-import com.obrien.thecathedral.ui.theme.RitualSuccess
-import com.obrien.thecathedral.ui.theme.TheCathedralTheme
+import com.obrien.core.model.WeeklyIntention
+import com.obrien.thecathedral.data.ScheduleData
+import com.obrien.thecathedral.ui.components.ActiveCodexBookmarkCard
+import com.obrien.thecathedral.ui.components.GoldDustPillarContainer
+import com.obrien.thecathedral.ui.theme.*
+import com.obrien.thecathedral.util.isActiveAt
+import com.obrien.thecathedral.util.parseTimeRange
 import com.obrien.thecathedral.viewmodel.CodexViewModel
 import kotlinx.coroutines.delay
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FullScheduleScreen(
     viewModel: CodexViewModel,
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    onStartFocus: (FocusSessionSeed) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val activePillar by viewModel.activePillar.collectAsState()
+    val listState = rememberLazyListState()
+
+    var inscribeTargetPillarId by remember { mutableStateOf<String?>(null) }
+    var inscribeText by remember { mutableStateOf("") }
+    val haptic = LocalHapticFeedback.current
+
+    // Auto-scroll to active pillar on open
+    LaunchedEffect(activePillar) {
+        val activeIndex = uiState.pillars.indexOfFirst { it.id.equals(activePillar?.id, ignoreCase = true) }
+        if (activeIndex >= 0) {
+            listState.animateScrollToItem(activeIndex)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -60,19 +82,18 @@ fun FullScheduleScreen(
                 title = {
                     Column {
                         Text(
-                            "THE CATHEDRAL CODEX",
+                            "MONASTIC HORARIUM",
                             style = MaterialTheme.typography.titleMedium,
                             letterSpacing = 2.sp,
-                            color = CathedralGold
+                            color = CathedralGold,
+                            fontWeight = FontWeight.Bold
                         )
-                        if (uiState.weeklyIntention.weeklyAim.isNotBlank()) {
-                            Text(
-                                text = uiState.weeklyIntention.weeklyAim.uppercase(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CathedralGold.copy(alpha = 0.5f),
-                                letterSpacing = 1.sp
-                            )
-                        }
+                        Text(
+                            text = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm · EEE dd MMM", Locale.getDefault())).uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CathedralGold.copy(alpha = 0.5f),
+                            letterSpacing = 1.sp
+                        )
                     }
                 },
                 navigationIcon = {
@@ -84,65 +105,234 @@ fun FullScheduleScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MonasteryBlack
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MonasteryBlack)
             )
         },
         containerColor = MonasteryBlack
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            AmbientDust()
+
             LazyColumn(
+                state = listState,
                 modifier = Modifier
-                    .padding(padding)
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(vertical = 16.dp)
             ) {
-                items(uiState.pillars) { pillar ->
-                    PillarItem(
+                itemsIndexed(uiState.pillars, key = { _, p -> p.id }) { _, pillar ->
+                    val isActive = pillar.isActiveAt(uiState.currentTime)
+                    val isAmplified = pillar.id.lowercase() in uiState.weeklyIntention.amplifiedPillarIds.map { it.lowercase() }
+
+                    val timeRange = pillar.parseTimeRange()
+                    val isPast = timeRange != null && uiState.currentTime.isAfter(timeRange.second)
+                    val pillarAlarmIds = pillar.alarms.map { it.id }
+                    val completedCount = pillarAlarmIds.count { it in uiState.completedIds }
+                    val isSealed = completedCount > 0
+                    val isWindowClosed = isPast && !isSealed
+
+                    HorariumPillarVessel(
                         pillar = pillar,
-                        viewModel = viewModel
+                        isActive = isActive,
+                        isAmplified = isAmplified,
+                        isSealed = isSealed,
+                        isWindowClosed = isWindowClosed,
+                        currentTime = uiState.currentTime,
+                        intention = uiState.weeklyIntention,
+                        viewModel = viewModel,
+                        onCommenceFocus = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onStartFocus(
+                                FocusSessionSeed(
+                                    entryId = null,
+                                    pillarId = pillar.id,
+                                    taskTitle = "${pillar.name} — Focused Block",
+                                    durationMinutes = 25,
+                                    autoStart = true
+                                )
+                            )
+                        },
+                        onInscribeRecord = {
+                            inscribeTargetPillarId = pillar.id
+                        },
+                        onAdvanceBookmark = { viewModel.advanceBookmark(it) },
+                        onSetBookmarkPage = { viewModel.setBookmarkPage(it) },
+                        onConsecrateVolume = { viewModel.consecrateVolume() }
                     )
                 }
             }
         }
     }
+
+    // Inscribe Record Dialog
+    inscribeTargetPillarId?.let { pillarId ->
+        AlertDialog(
+            onDismissRequest = { inscribeTargetPillarId = null },
+            title = { Text("INSCRIBE RECORD", color = CathedralGold, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Inscribe a record directly into this pillar's archive board:", color = Parchment, fontSize = 13.sp, fontFamily = FontFamily.Serif)
+                    OutlinedTextField(
+                        value = inscribeText,
+                        onValueChange = { inscribeText = it },
+                        placeholder = { Text("Record body...", color = Parchment.copy(alpha = 0.35f)) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = CathedralGold,
+                            unfocusedBorderColor = CathedralGold.copy(alpha = 0.3f),
+                            focusedTextColor = Parchment,
+                            unfocusedTextColor = Parchment
+                        ),
+                        textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Serif, fontSize = 14.sp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (inscribeText.isNotBlank()) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.inscribeRecord(pillarId, inscribeText)
+                            inscribeText = ""
+                            inscribeTargetPillarId = null
+                        }
+                    },
+                    enabled = inscribeText.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack)
+                ) {
+                    Text("SEAL RECORD", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { inscribeTargetPillarId = null }) {
+                    Text("CANCEL", color = CathedralGold)
+                }
+            },
+            containerColor = MonasteryBlack
+        )
+    }
 }
 
 @Composable
-fun PillarItem(
+fun HorariumPillarVessel(
     pillar: Pillar,
-    viewModel: CodexViewModel
+    isActive: Boolean,
+    isAmplified: Boolean,
+    isSealed: Boolean,
+    isWindowClosed: Boolean,
+    currentTime: LocalTime,
+    intention: WeeklyIntention,
+    viewModel: CodexViewModel,
+    onCommenceFocus: () -> Unit,
+    onInscribeRecord: () -> Unit,
+    onAdvanceBookmark: (Int) -> Unit,
+    onSetBookmarkPage: (Int) -> Unit,
+    onConsecrateVolume: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(isActive) }
+    val timeRange = pillar.parseTimeRange()
+    val remainingMinutes = if (isActive && timeRange != null) {
+        java.time.Duration.between(currentTime, timeRange.second).toMinutes().coerceAtLeast(0)
+    } else 0
+
+    val borderColor = when {
+        isActive -> CathedralGold
+        isSealed -> CathedralGold.copy(alpha = 0.7f)
+        isAmplified -> CathedralGold.copy(alpha = 0.5f)
+        else -> Bronze.copy(alpha = 0.35f)
+    }
+
+    val containerColor = if (isActive) ObsidianCard else MonasteryBlack
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { expanded = !expanded }
-            .border(
-                width = 1.dp,
-                color = CathedralGold.copy(alpha = 0.3f),
-                shape = RoundedCornerShape(8.dp)
-            ),
-        colors = CardDefaults.cardColors(containerColor = MonasteryBlack)
+            .border(width = if (isActive) 1.5.dp else 1.dp, color = borderColor, shape = RoundedCornerShape(16.dp)),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        shape = RoundedCornerShape(16.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            modifier = Modifier
+                .clickable { expanded = !expanded }
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Header Row
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = pillar.timeRange,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = CathedralGold,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = pillar.timeRange,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CathedralGold,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+
+                        if (isActive) {
+                            Surface(
+                                color = CathedralGold.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = "$remainingMinutes M REMAINING",
+                                    color = CathedralGold,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        } else if (isSealed) {
+                            Surface(
+                                color = CathedralGold.copy(alpha = 0.2f),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = "SEALED",
+                                    color = CathedralGold,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        } else if (isWindowClosed) {
+                            Surface(
+                                color = Bronze.copy(alpha = 0.2f),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = "WINDOW CLOSED",
+                                    color = Bronze,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+
+                        if (isAmplified) {
+                            Surface(
+                                color = ChampagneGold.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = "AMPLIFIED",
+                                    color = ChampagneGold,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(2.dp))
+
                     Text(
                         text = pillar.name,
                         style = MaterialTheme.typography.titleMedium,
@@ -154,20 +344,84 @@ fun PillarItem(
 
                 Icon(
                     imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = if (expanded) "Show Less" else "Show More",
-                    tint = CathedralGold
+                    contentDescription = null,
+                    tint = CathedralGold.copy(alpha = 0.7f)
                 )
             }
 
-            AnimatedVisibility(visible = expanded) {
-                Column(modifier = Modifier.padding(top = 16.dp)) {
-                    pillar.alarms.forEach { alarm ->
-                        AlarmDetail(
-                            alarm = alarm,
-                            viewModel = viewModel
+            // Live "Now" Meridian Line if active
+            if (isActive) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        color = CathedralGold,
+                        shape = RoundedCornerShape(4.dp)
+                    ) {
+                        Text(
+                            text = "NOW · ${currentTime.format(DateTimeFormatter.ofPattern("HH:mm"))}",
+                            color = MonasteryBlack,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            fontFamily = FontFamily.Monospace
                         )
-                        if (alarm != pillar.alarms.last()) {
-                            Spacer(modifier = Modifier.height(12.dp))
+                    }
+                    HorizontalDivider(color = CathedralGold, thickness = 1.5.dp, modifier = Modifier.weight(1f))
+                }
+            }
+
+            // Alarms & Tasks
+            if (expanded || isActive) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pillar.alarms.forEach { alarm ->
+                        AlarmDetail(alarm = alarm, viewModel = viewModel)
+                    }
+
+                    // Special Bookmark Preview for Archive Pillar
+                    if (pillar.id.equals("archive", ignoreCase = true) && intention.hasActiveBook) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        ActiveCodexBookmarkCard(
+                            intention = intention,
+                            onAdvanceBookmark = onAdvanceBookmark,
+                            onSetPage = onSetBookmarkPage,
+                            onConsecrateVolume = onConsecrateVolume,
+                            onInscribeLesson = onInscribeRecord
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    HorizontalDivider(color = CathedralGold.copy(alpha = 0.2f), thickness = 0.5.dp)
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Zero-Dead-End Action Buttons
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onInscribeRecord,
+                            modifier = Modifier.weight(1f).height(38.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = CathedralGold),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.4f)),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("INSCRIBE RECORD", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                        }
+
+                        Button(
+                            onClick = onCommenceFocus,
+                            modifier = Modifier.weight(1f).height(38.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("COMMENCE FOCUS", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                         }
                     }
                 }
@@ -186,27 +440,6 @@ fun AlarmDetail(
     val isCompleted = status == PillarStatus.COMPLETE
     val isSkipped = status == PillarStatus.SKIPPED
 
-    var showBlessing by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isCompleted) {
-        if (isCompleted) {
-            showBlessing = true
-            delay(600)
-            showBlessing = false
-        }
-    }
-
-    val blessingScale by animateFloatAsState(
-        targetValue = if (showBlessing) 1.5f else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy),
-        label = "scale"
-    )
-    val blessingAlpha by animateFloatAsState(
-        targetValue = if (showBlessing) 0.8f else 0f,
-        animationSpec = spring(),
-        label = "alpha"
-    )
-
     val statusColor = when (status) {
         PillarStatus.COMPLETE -> RitualSuccess
         PillarStatus.SKIPPED -> Color.Gray.copy(alpha = 0.6f)
@@ -216,144 +449,83 @@ fun AlarmDetail(
         else -> Parchment.copy(alpha = 0.8f)
     }
 
-    Box(contentAlignment = Alignment.Center) {
-        Column(
-            modifier = Modifier.alpha(if (isSkipped) 0.5f else 1f)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (isSkipped) 0.5f else 1f)
+            .background(MonasteryBlack.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+            .padding(10.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(statusColor, RoundedCornerShape(4.dp))
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(statusColor, RoundedCornerShape(4.dp))
+            )
+            Spacer(modifier = Modifier.width(8.dp))
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${alarm.time} — ${alarm.name}${if (isSkipped) " (SKIPPED)" else ""}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = statusColor,
-                        fontWeight = FontWeight.SemiBold
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${alarm.time} — ${alarm.name}${if (isSkipped) " (SKIPPED)" else ""}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = statusColor,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!isCompleted) {
+                    TextButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            viewModel.toggleSkip(alarm.id)
+                        },
+                        contentPadding = PaddingValues(0.dp),
+                        modifier = Modifier.height(28.dp)
+                    ) {
+                        Text(
+                            text = if (isSkipped) "RESTORE" else "SKIP",
+                            fontSize = 10.sp,
+                            color = CathedralGold.copy(alpha = 0.6f)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (!isSkipped) viewModel.toggleAlarm(alarm.id) else viewModel.toggleSkip(alarm.id)
+                    },
+                    modifier = Modifier
+                        .size(28.dp)
+                        .semantics {
+                            stateDescription = if (isCompleted) "Completed" else if (isSkipped) "Skipped" else "Pending"
+                        }
+                ) {
+                    Icon(
+                        imageVector = if (isCompleted)
+                            Icons.Filled.CheckCircle
+                        else
+                            Icons.Outlined.RadioButtonUnchecked,
+                        contentDescription = if (isCompleted) "Mark incomplete" else "Mark complete",
+                        tint = if (isCompleted) RitualSuccess else CathedralGold.copy(alpha = 0.4f)
                     )
                 }
-
-                Row {
-                    if (!isCompleted) {
-                        TextButton(
-                            onClick = { 
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                viewModel.toggleSkip(alarm.id) 
-                            },
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.height(32.dp)
-                        ) {
-                            Text(
-                                text = if (isSkipped) "RESTORE" else "SKIP",
-                                fontSize = 10.sp,
-                                color = CathedralGold.copy(alpha = 0.6f)
-                            )
-                        }
-                    }
-                    
-                    IconButton(
-                        onClick = { 
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            if (!isSkipped) viewModel.toggleAlarm(alarm.id) else viewModel.toggleSkip(alarm.id) 
-                        },
-                        modifier = Modifier
-                            .size(32.dp)
-                            .semantics {
-                                stateDescription = if (isCompleted) "Completed" else if (isSkipped) "Skipped" else "Pending"
-                            }
-                    ) {
-                        Icon(
-                            imageVector = if (isCompleted)
-                                Icons.Filled.CheckCircle
-                            else
-                                Icons.Outlined.RadioButtonUnchecked,
-                            contentDescription = if (isCompleted) "Mark incomplete" else "Mark complete",
-                            tint = if (isCompleted) RitualSuccess else CathedralGold.copy(alpha = 0.4f)
-                        )
-                    }
-                }
-            }
-
-            alarm.tasks.forEach { task ->
-                Text(
-                    text = "• $task",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (isCompleted || isSkipped)
-                        Parchment.copy(alpha = 0.4f)
-                    else
-                        Parchment,
-                    modifier = Modifier.padding(start = 16.dp, top = 2.dp)
-                )
             }
         }
-    }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Preview
-@Composable
-fun FullScheduleScreenPreview() {
-    TheCathedralTheme(darkTheme = true) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Text(
-                            "THE CATHEDRAL CODEX",
-                            style = MaterialTheme.typography.titleMedium,
-                            letterSpacing = 2.sp,
-                            color = CathedralGold
-                        )
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MonasteryBlack)
-                )
-            },
-            containerColor = MonasteryBlack
-        ) { padding ->
-            LazyColumn(
-                modifier = Modifier
-                    .padding(padding)
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(vertical = 16.dp)
-            ) {
-                items(ScheduleData.pillars) { pillar ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(
-                                width = 1.dp,
-                                color = CathedralGold.copy(alpha = 0.3f),
-                                shape = RoundedCornerShape(8.dp)
-                            ),
-                        colors = CardDefaults.cardColors(containerColor = MonasteryBlack)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = pillar.timeRange,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CathedralGold.copy(alpha = 0.7f),
-                                fontFamily = FontFamily.Monospace
-                            )
-                            Text(
-                                text = pillar.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = CathedralGold,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Serif
-                            )
-                        }
-                    }
-                }
-            }
+        Spacer(modifier = Modifier.height(4.dp))
+        alarm.tasks.forEach { task ->
+            Text(
+                text = "• $task",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isCompleted || isSkipped) Parchment.copy(alpha = 0.4f) else Parchment.copy(alpha = 0.85f),
+                modifier = Modifier.padding(start = 16.dp, top = 2.dp),
+                fontFamily = FontFamily.Serif
+            )
         }
     }
 }
