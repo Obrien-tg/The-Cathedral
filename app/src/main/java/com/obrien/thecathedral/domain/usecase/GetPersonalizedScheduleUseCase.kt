@@ -5,7 +5,6 @@ import com.obrien.core.model.Pillar
 import com.obrien.core.model.RuleOfLifeConfig
 import com.obrien.core.model.WeeklyIntention
 import com.obrien.thecathedral.data.DayScheduler
-import com.obrien.thecathedral.data.ScheduleData
 import com.obrien.thecathedral.data.ScheduleShaper
 import com.obrien.thecathedral.util.parseTimeRange
 import kotlinx.coroutines.flow.Flow
@@ -36,24 +35,21 @@ class GetPersonalizedScheduleUseCase @Inject constructor(
 
     private fun applyConfig(pillars: List<Pillar>, config: RuleOfLifeConfig): List<Pillar> {
         val defaultWake = LocalTime.of(7, 0)
-        val offset = Duration.between(defaultWake, config.wakeUpTime)
+        val globalOffset = Duration.between(defaultWake, config.wakeUpTime)
         val formatter = DateTimeFormatter.ofPattern("HH:mm")
 
         return pillars.map { pillar ->
             val customWindow = config.customPillarWindows[pillar.id.lowercase()]
+            val baseTimeRange = pillar.parseTimeRange()
+            val baseStart = baseTimeRange?.first ?: LocalTime.of(7, 0)
+
             if (customWindow != null) {
                 val newStart = customWindow.startTime
                 val newEnd = customWindow.endTime
-                val baseTimeRange = pillar.parseTimeRange()
-                val baseDuration = if (baseTimeRange != null) Duration.between(baseTimeRange.first, baseTimeRange.second) else Duration.ofHours(2)
-                val newDuration = Duration.between(newStart, newEnd).coerceAtPositive()
+                val delta = Duration.between(baseStart, newStart)
 
                 val shiftedAlarms = pillar.alarms.map { alarm ->
-                    val baseRange = baseTimeRange ?: (LocalTime.of(7,0) to LocalTime.of(9,0))
-                    val alarmOffsetFromStart = Duration.between(baseRange.first, alarm.time)
-                    val ratio = if (baseDuration.seconds > 0) alarmOffsetFromStart.seconds.toDouble() / baseDuration.seconds.toDouble() else 0.0
-                    val newAlarmTime = newStart.plusSeconds((newDuration.seconds * ratio).toLong())
-                    alarm.copy(time = newAlarmTime)
+                    alarm.copy(time = alarm.time.plus(delta))
                 }
 
                 pillar.copy(
@@ -62,11 +58,11 @@ class GetPersonalizedScheduleUseCase @Inject constructor(
                 )
             } else if (config.autoShiftPillarsWithWakeUp) {
                 val shiftedAlarms = pillar.alarms.map { alarm ->
-                    alarm.copy(time = alarm.time.plus(offset))
+                    alarm.copy(time = alarm.time.plus(globalOffset))
                 }
-                val (start, end) = pillar.parseTimeRange() ?: (LocalTime.of(7,0) to LocalTime.of(9,0))
-                val shiftedStart = start.plus(offset)
-                val shiftedEnd = end.plus(offset)
+                val (start, end) = baseTimeRange ?: (LocalTime.of(7,0) to LocalTime.of(9,0))
+                val shiftedStart = start.plus(globalOffset)
+                val shiftedEnd = end.plus(globalOffset)
 
                 pillar.copy(
                     alarms = shiftedAlarms,
@@ -77,6 +73,4 @@ class GetPersonalizedScheduleUseCase @Inject constructor(
             }
         }
     }
-
-    private fun Duration.coerceAtPositive(): Duration = if (this.isNegative || this.isZero) Duration.ofMinutes(30) else this
 }
