@@ -71,11 +71,11 @@ fun FullScheduleScreen(
     var showRuleOfLifeSheet by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
 
-    // Auto-scroll to active pillar on open
+    // Auto-scroll to active pillar on open (accounting for banner item at index 0)
     LaunchedEffect(activePillar) {
         val activeIndex = uiState.pillars.indexOfFirst { it.id.equals(activePillar?.id, ignoreCase = true) }
         if (activeIndex >= 0) {
-            listState.animateScrollToItem(activeIndex)
+            listState.animateScrollToItem(activeIndex + 1)
         }
     }
 
@@ -108,30 +108,6 @@ fun FullScheduleScreen(
                         )
                     }
                 },
-                actions = {
-                    Surface(
-                        onClick = { showRuleOfLifeSheet = true },
-                        color = CathedralGold.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(16.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.4f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.AccessTime, contentDescription = null, tint = CathedralGold, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "WAKE ${String.format(Locale.getDefault(), "%02d:%02d", uiState.ruleOfLife.wakeUpHour, uiState.ruleOfLife.wakeUpMinute)} · ADJUST RULE",
-                                color = CathedralGold,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MonasteryBlack)
             )
         },
@@ -148,6 +124,54 @@ fun FullScheduleScreen(
                 verticalArrangement = Arrangement.spacedBy(20.dp),
                 contentPadding = PaddingValues(vertical = 20.dp)
             ) {
+                // Rule of Life Banner Card at the top of timeline
+                item {
+                    Surface(
+                        onClick = { showRuleOfLifeSheet = true },
+                        color = ObsidianCard,
+                        shape = RoundedCornerShape(16.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(18.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(
+                                    imageVector = Icons.Default.AccessTime,
+                                    contentDescription = null,
+                                    tint = CathedralGold,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "RULE OF LIFE · HORARIUM",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = CathedralGold,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.2.sp
+                                    )
+                                    Text(
+                                        text = "Wake: ${String.format(Locale.getDefault(), "%02d:%02d", uiState.ruleOfLife.wakeUpHour, uiState.ruleOfLife.wakeUpMinute)} · Tap to adjust windows",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Parchment.copy(alpha = 0.75f),
+                                        fontFamily = FontFamily.Serif
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "ADJUST →",
+                                color = CathedralGold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
+                        }
+                    }
+                }
+
                 itemsIndexed(uiState.pillars, key = { _, p -> p.id }) { _, pillar ->
                     val isActive = pillar.isActiveAt(uiState.currentTime)
                     val isAmplified = pillar.id.lowercase() in uiState.weeklyIntention.amplifiedPillarIds.map { it.lowercase() }
