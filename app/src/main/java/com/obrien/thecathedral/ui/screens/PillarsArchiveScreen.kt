@@ -164,9 +164,12 @@ private fun PillarSummaryCard(
                 text = pillar.title,
                 color = CathedralGold,
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                letterSpacing = 1.2.sp
+                fontSize = 14.sp,
+                letterSpacing = 1.1.sp,
+                modifier = Modifier.weight(1f)
             )
+
+            Spacer(modifier = Modifier.width(12.dp))
 
             Surface(
                 color = CathedralGold.copy(alpha = 0.12f),
