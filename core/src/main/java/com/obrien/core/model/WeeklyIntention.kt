@@ -23,14 +23,31 @@ data class WeeklyIntention(
     // Old saves deserialize cleanly: kotlinx.serialization fills defaults.
     val targetWakeTime: String = "",
     val targetSleepTime: String = "",
-    val dailyFocusHours: Float = 0f
+    val dailyFocusHours: Float = 0f,
+    val amplifiedPillarIds: List<String> = emptyList()
 ) {
+    val displayRuleLine: String
+        get() {
+            if (weeklyAim.isNotBlank()) return weeklyAim
+            return pillarVows().firstOrNull()?.second ?: "Protect your focus and honor the Sacred Pillars."
+        }
+
+    fun pillarVows(): List<Pair<String, String>> {
+        val vows = mutableListOf<Pair<String, String>>()
+        if (techneFocus.isNotBlank()) vows.add("TECHNE" to techneFocus)
+        val historiaText = listOf(historiaBook, historiaResearch).filter { it.isNotBlank() }.joinToString(" · ")
+        if (historiaText.isNotBlank()) vows.add("HISTORIA" to historiaText)
+        if (gymnosFocus.isNotBlank()) vows.add("GYMNOS" to gymnosFocus)
+        if (sophiaTheme.isNotBlank()) vows.add("SOPHIA" to sophiaTheme)
+        return vows
+    }
+
     val hasAnyFocus: Boolean
         get() = listOf(
             weeklyAim, techneFocus, historiaBook, historiaResearch,
             gymnosFocus, sophiaTheme, subjectFocus, bodyFocus, characterAim,
             explorations, targetWakeTime, targetSleepTime
-        ).any { it.isNotBlank() } || dailyFocusHours > 0f
+        ).any { it.isNotBlank() } || dailyFocusHours > 0f || amplifiedPillarIds.isNotEmpty()
 
     fun isActiveForCurrentWeek(): Boolean {
         if (weekStartDate.isBlank() || !hasAnyFocus) return false

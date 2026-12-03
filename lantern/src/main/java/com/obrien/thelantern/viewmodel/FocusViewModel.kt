@@ -3,6 +3,7 @@ package com.obrien.thelantern.viewmodel
 import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.obrien.core.focus.BaseFocusViewModel
+import com.obrien.core.data.CathedralEntryRepository
 import com.obrien.core.data.ScheduleRepository
 import com.obrien.core.focus.FocusKind
 import com.obrien.core.model.Pillar
@@ -16,8 +17,9 @@ import javax.inject.Inject
 class FocusViewModel @Inject constructor(
     application: Application,
     repository: ScheduleRepository,
+    cathedralEntryRepository: CathedralEntryRepository,
     private val getActivePillar: GetActivePillarUseCase
-) : BaseFocusViewModel(application, repository) {
+) : BaseFocusViewModel(application, repository, cathedralEntryRepository) {
 
     private val _currentTime = MutableStateFlow(java.time.LocalTime.now())
 

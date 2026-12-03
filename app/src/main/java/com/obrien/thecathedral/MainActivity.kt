@@ -180,7 +180,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable<SkillTreeRoute> {
-                            SkillTreeScreen(
+                            PillarsArchiveScreen(
                                 viewModel = hiltViewModel(),
                                 onBack = { navController.popBackStack() }
                             )

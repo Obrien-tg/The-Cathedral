@@ -5,7 +5,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Done
@@ -20,6 +22,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.obrien.core.model.WeeklyIntention
 import com.obrien.thecathedral.data.ScheduleData
 import com.obrien.thecathedral.ui.theme.*
 import kotlinx.coroutines.delay
@@ -28,35 +31,44 @@ import kotlinx.coroutines.launch
 data class RuleArchetype(
     val title: String,
     val description: String,
-    val icon: String,
     val defaultPillarIds: List<String>
 )
 
 val RULE_ARCHETYPES = listOf(
-    RuleArchetype("⚔️ Iron Discipline", "Complete every scheduled block without negotiation.", "⚔️", listOf("awakening", "forge")),
-    RuleArchetype("🧠 Deep Mastery", "Protect 90 minutes of unbroken Deep Work daily.", "🧠", listOf("forge")),
-    RuleArchetype("🌅 Dawn Awakening", "Rise on time and win the first pillar of every day.", "🌅", listOf("awakening")),
-    RuleArchetype("🕯️ Quiet Sanctuary", "Digital stillness after 21:00; guard your rest.", "🕯️", listOf("sanctuary"))
+    RuleArchetype("IRON DISCIPLINE", "Complete every scheduled block without negotiation.", listOf("awakening", "forge")),
+    RuleArchetype("DEEP MASTERY", "Protect 90 minutes of unbroken Deep Work daily.", listOf("forge")),
+    RuleArchetype("DAWN AWAKENING", "Rise on time and win the first pillar of every day.", listOf("awakening")),
+    RuleArchetype("QUIET SANCTUARY", "Digital stillness after 21:00; guard your rest.", listOf("sanctuary"))
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WeeklyRuleSheet(
-    initialDecree: String = "",
-    initialAmplifiedPillars: List<String> = emptyList(),
+    initialIntention: WeeklyIntention = WeeklyIntention.emptyForCurrentWeek(),
     onDismiss: () -> Unit,
-    onSealRule: (String, List<String>) -> Unit
+    onSealRule: (WeeklyIntention) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
-    var decreeText by remember { mutableStateOf(initialDecree) }
+    var weeklyAimText by remember { mutableStateOf(initialIntention.weeklyAim) }
+    var techneFocusText by remember { mutableStateOf(initialIntention.techneFocus) }
+    var historiaBookText by remember { mutableStateOf(initialIntention.historiaBook) }
+    var gymnosFocusText by remember { mutableStateOf(initialIntention.gymnosFocus) }
+    var sophiaThemeText by remember { mutableStateOf(initialIntention.sophiaTheme) }
     var selectedArchetype by remember { mutableStateOf<String?>(null) }
-    val amplifiedPillars = remember { mutableStateOf(initialAmplifiedPillars.toSet()) }
+    val amplifiedPillars = remember { mutableStateOf(initialIntention.amplifiedPillarIds.toSet()) }
     var isSealing by remember { mutableStateOf(false) }
 
     val shimmerProgress = remember { Animatable(0f) }
+
+    val canSeal = weeklyAimText.isNotBlank() ||
+            techneFocusText.isNotBlank() ||
+            historiaBookText.isNotBlank() ||
+            gymnosFocusText.isNotBlank() ||
+            sophiaThemeText.isNotBlank() ||
+            amplifiedPillars.value.isNotEmpty()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -68,7 +80,6 @@ fun WeeklyRuleSheet(
             if (isSealing) {
                 Canvas(modifier = Modifier.matchParentSize()) {
                     val width = size.width
-                    val height = size.height
                     val x = width * shimmerProgress.value
                     drawRect(
                         brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
@@ -85,6 +96,7 @@ fun WeeklyRuleSheet(
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .imePadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -110,10 +122,17 @@ fun WeeklyRuleSheet(
                 }
 
                 Text(
-                    text = "Choose a focus archetype or write a single, non-negotiable standard. Your daily schedule will subtly adapt around it.",
+                    text = "Set a binding week aim and optional per-pillar vows. Your daily schedule and pillar records will adapt around them.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Parchment.copy(alpha = 0.7f),
                     fontFamily = FontFamily.Serif
+                )
+
+                Text(
+                    text = "FOCUS ARCHETYPES",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CathedralGold.copy(alpha = 0.8f),
+                    letterSpacing = 1.2.sp
                 )
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -123,11 +142,11 @@ fun WeeklyRuleSheet(
                             selected = isSelected,
                             onClick = {
                                 selectedArchetype = archetype.title
-                                decreeText = archetype.description
+                                weeklyAimText = archetype.description
                                 amplifiedPillars.value = archetype.defaultPillarIds.toSet()
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             },
-                            label = { Text(archetype.title, fontSize = 12.sp) },
+                            label = { Text(archetype.title, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = CathedralGold,
                                 selectedLabelColor = MonasteryBlack,
@@ -138,10 +157,17 @@ fun WeeklyRuleSheet(
                     }
                 }
 
+                Text(
+                    text = "WEEK AIM",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CathedralGold.copy(alpha = 0.8f),
+                    letterSpacing = 1.2.sp
+                )
+
                 OutlinedTextField(
-                    value = decreeText,
+                    value = weeklyAimText,
                     onValueChange = {
-                        decreeText = it
+                        weeklyAimText = it
                         selectedArchetype = null
                     },
                     placeholder = {
@@ -150,9 +176,7 @@ fun WeeklyRuleSheet(
                             color = Parchment.copy(alpha = 0.35f)
                         )
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 100.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = CathedralGold,
                         unfocusedBorderColor = CathedralGold.copy(alpha = 0.3f),
@@ -160,8 +184,45 @@ fun WeeklyRuleSheet(
                         unfocusedTextColor = Parchment
                     ),
                     shape = RoundedCornerShape(12.dp),
-                    textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Serif, lineHeight = 22.sp)
+                    textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Serif, lineHeight = 20.sp)
                 )
+
+                Text(
+                    text = "PILLAR VOWS (OPTIONAL)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CathedralGold.copy(alpha = 0.8f),
+                    letterSpacing = 1.2.sp
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PillarVowField(
+                        label = "TECHNE · THE FORGE",
+                        value = techneFocusText,
+                        placeholder = "code the Formation graph / learn linear algebra — 5 proofs",
+                        onValueChange = { techneFocusText = it }
+                    )
+
+                    PillarVowField(
+                        label = "HISTORIA · THE ARCHIVE",
+                        value = historiaBookText,
+                        placeholder = "Thucydides Book I",
+                        onValueChange = { historiaBookText = it }
+                    )
+
+                    PillarVowField(
+                        label = "GYMNOS · THE ARENA",
+                        value = gymnosFocusText,
+                        placeholder = "100 push-ups daily",
+                        onValueChange = { gymnosFocusText = it }
+                    )
+
+                    PillarVowField(
+                        label = "SOPHIA · THE SANCTUARY",
+                        value = sophiaThemeText,
+                        placeholder = "fewer inputs, longer silence",
+                        onValueChange = { sophiaThemeText = it }
+                    )
+                }
 
                 Text(
                     text = "AMPLIFIED SACRED PILLARS",
@@ -173,15 +234,6 @@ fun WeeklyRuleSheet(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(ScheduleData.pillars) { pillar ->
                         val isAmplified = amplifiedPillars.value.contains(pillar.id)
-                        val scale = remember { Animatable(1f) }
-
-                        LaunchedEffect(isAmplified) {
-                            if (isAmplified) {
-                                scale.animateTo(1.08f, spring(dampingRatio = 0.4f))
-                                scale.animateTo(1f, spring(dampingRatio = 0.6f))
-                            }
-                        }
-
                         FilterChip(
                             selected = isAmplified,
                             onClick = {
@@ -202,24 +254,36 @@ fun WeeklyRuleSheet(
 
                 Button(
                     onClick = {
-                        if (decreeText.isNotBlank()) {
+                        if (canSeal) {
                             isSealing = true
                             scope.launch {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 shimmerProgress.animateTo(1f, tween(450))
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 delay(100)
-                                onSealRule(decreeText, amplifiedPillars.value.toList())
+                                val sealedIntention = initialIntention.copy(
+                                    weekStartDate = WeeklyIntention.weekStartForSave(),
+                                    weeklyAim = weeklyAimText.trim(),
+                                    techneFocus = techneFocusText.trim(),
+                                    historiaBook = historiaBookText.trim(),
+                                    gymnosFocus = gymnosFocusText.trim(),
+                                    sophiaTheme = sophiaThemeText.trim(),
+                                    amplifiedPillarIds = amplifiedPillars.value.toList()
+                                )
+                                onSealRule(sealedIntention)
                                 onDismiss()
                             }
                         }
                     },
+                    enabled = canSeal,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = CathedralGold,
-                        contentColor = MonasteryBlack
+                        contentColor = MonasteryBlack,
+                        disabledContainerColor = Bronze.copy(alpha = 0.3f),
+                        disabledContentColor = Parchment.copy(alpha = 0.4f)
                     ),
                     shape = RoundedCornerShape(12.dp)
                 ) {
@@ -235,4 +299,60 @@ fun WeeklyRuleSheet(
             }
         }
     }
+}
+
+@Composable
+private fun PillarVowField(
+    label: String,
+    value: String,
+    placeholder: String,
+    onValueChange: (String) -> Unit
+) {
+    Column {
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            color = CathedralGold.copy(alpha = 0.6f),
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.sp
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            placeholder = {
+                Text(placeholder, color = Parchment.copy(alpha = 0.35f), fontSize = 13.sp)
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = CathedralGold,
+                unfocusedBorderColor = CathedralGold.copy(alpha = 0.25f),
+                focusedTextColor = Parchment,
+                unfocusedTextColor = Parchment
+            ),
+            shape = RoundedCornerShape(8.dp),
+            singleLine = true,
+            textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Serif, fontSize = 14.sp)
+        )
+    }
+}
+
+@Composable
+fun WeeklyRuleSheet(
+    initialDecree: String = "",
+    initialAmplifiedPillars: List<String> = emptyList(),
+    onDismiss: () -> Unit,
+    onSealRule: (String, List<String>) -> Unit
+) {
+    val initialIntention = WeeklyIntention.emptyForCurrentWeek().copy(
+        weeklyAim = initialDecree,
+        amplifiedPillarIds = initialAmplifiedPillars
+    )
+    WeeklyRuleSheet(
+        initialIntention = initialIntention,
+        onDismiss = onDismiss,
+        onSealRule = { intention ->
+            onSealRule(intention.weeklyAim.ifBlank { intention.techneFocus }, intention.amplifiedPillarIds)
+        }
+    )
 }

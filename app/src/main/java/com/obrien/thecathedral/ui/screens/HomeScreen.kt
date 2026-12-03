@@ -90,10 +90,10 @@ fun HomeScreen(
 
     if (showWeeklyRuleSheet) {
         com.obrien.thecathedral.ui.components.WeeklyRuleSheet(
-            initialDecree = uiState.weeklyIntention.techneFocus,
+            initialIntention = uiState.weeklyIntention,
             onDismiss = { showWeeklyRuleSheet = false },
-            onSealRule = { decree, _ ->
-                viewModel.saveWeeklyIntention(WeeklyIntention(techneFocus = decree))
+            onSealRule = { intention ->
+                viewModel.saveWeeklyIntention(intention)
                 showWeeklyRuleSheet = false
             }
         )
@@ -330,7 +330,7 @@ fun HomeScreenContent(
                 item {
                     QuickActionButton(
                         icon = Icons.Default.AccountTree,
-                        label = "SKILL TREE",
+                        label = "PILLARS",
                         onClick = onSkillTree,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -720,7 +720,7 @@ private fun WeekRuleCard(
             }
         } else {
             Text(
-                text = intention.techneFocus.ifBlank { "Protect your focus and honor the Sacred Pillars." },
+                text = intention.displayRuleLine,
                 color = Parchment,
                 style = MaterialTheme.typography.bodyMedium,
                 fontFamily = FontFamily.Serif,
@@ -730,12 +730,42 @@ private fun WeekRuleCard(
                 Spacer(modifier = Modifier.height(12.dp))
                 HorizontalDivider(color = CathedralGold.copy(alpha = 0.2f))
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Amplified Pillars: Awakening, Forge (Techne)",
-                    color = CathedralGold.copy(alpha = 0.8f),
-                    style = MaterialTheme.typography.labelSmall
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+
+                val vows = intention.pillarVows()
+                if (vows.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        vows.forEach { (pillarName, vow) ->
+                            Row {
+                                Text(
+                                    text = "$pillarName · ",
+                                    color = CathedralGold,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = vow,
+                                    color = Parchment.copy(alpha = 0.9f),
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Serif
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                val amplifiedNames = intention.amplifiedPillarIds.mapNotNull { id ->
+                    ScheduleData.pillars.find { it.id.equals(id, ignoreCase = true) }?.name
+                }
+                if (amplifiedNames.isNotEmpty()) {
+                    Text(
+                        text = "Amplified Pillars: ${amplifiedNames.joinToString(", ")}",
+                        color = CathedralGold.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
                 TextButton(onClick = onClick) {
                     Text("Revise Rule →", color = CathedralGold, fontSize = 12.sp)
                 }
