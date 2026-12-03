@@ -24,8 +24,23 @@ data class WeeklyIntention(
     val targetWakeTime: String = "",
     val targetSleepTime: String = "",
     val dailyFocusHours: Float = 0f,
-    val amplifiedPillarIds: List<String> = emptyList()
+    val amplifiedPillarIds: List<String> = emptyList(),
+    val historiaTotalPages: Int = 0,
+    val historiaCurrentPage: Int = 0,
+    val historiaWeeklyPageTarget: Int = 0
 ) {
+    val hasActiveBook: Boolean
+        get() = historiaBook.isNotBlank()
+
+    val bookProgressFraction: Float
+        get() = if (historiaTotalPages > 0) (historiaCurrentPage.toFloat() / historiaTotalPages).coerceIn(0f, 1f) else 0f
+
+    val remainingPages: Int
+        get() = (historiaTotalPages - historiaCurrentPage).coerceAtLeast(0)
+
+    val isBookCompleted: Boolean
+        get() = historiaTotalPages > 0 && historiaCurrentPage >= historiaTotalPages
+
     val displayRuleLine: String
         get() {
             if (weeklyAim.isNotBlank()) return weeklyAim

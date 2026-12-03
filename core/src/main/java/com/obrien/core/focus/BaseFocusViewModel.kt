@@ -46,6 +46,12 @@ open class BaseFocusViewModel @Inject constructor(
     val isSessionCompleted = MutableStateFlow(false)
     val lastSealedEntry = MutableStateFlow<CathedralEntry?>(null)
 
+    val weeklyIntention: StateFlow<com.obrien.core.model.WeeklyIntention> = repository.weeklyIntention.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = com.obrien.core.model.WeeklyIntention()
+    )
+
     private var focusService: FocusService? = null
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -126,6 +132,38 @@ open class BaseFocusViewModel @Inject constructor(
             cathedralEntryRepository.upsertEntry(entry)
             lastSealedEntry.value = entry
             isSessionCompleted.value = true
+        }
+    }
+
+    fun sealReadingSession(newPage: Int, durationMins: Int) {
+        viewModelScope.launch {
+            val intention = repository.weeklyIntention.first()
+            if (intention.hasActiveBook) {
+                val oldPage = intention.historiaCurrentPage
+                val targetPage = if (intention.historiaTotalPages > 0) {
+                    newPage.coerceIn(0, intention.historiaTotalPages)
+                } else newPage.coerceAtLeast(0)
+                val diff = (targetPage - oldPage).coerceAtLeast(0)
+
+                val updatedIntention = intention.copy(historiaCurrentPage = targetPage)
+                repository.saveWeeklyIntention(updatedIntention)
+
+                val recordText = "${intention.historiaBook} · Pages $oldPage–$targetPage ${if (diff > 0) "(+$diff p)" else ""} · ${durationMins}m Deep Work"
+                val entryId = activeEntryId.value ?: UUID.randomUUID().toString()
+                val entry = CathedralEntry(
+                    id = entryId,
+                    title = null,
+                    body = recordText,
+                    type = EntryType.TASK,
+                    pillarId = "archive",
+                    createdAt = System.currentTimeMillis()
+                )
+                cathedralEntryRepository.upsertEntry(entry)
+                lastSealedEntry.value = entry
+                isSessionCompleted.value = true
+            } else {
+                sealSessionRecord()
+            }
         }
     }
 

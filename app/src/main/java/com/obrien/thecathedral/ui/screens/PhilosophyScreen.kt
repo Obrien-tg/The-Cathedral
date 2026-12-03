@@ -122,6 +122,19 @@ fun PhilosophyScreen(
                 // 1. PURPOSE ALTAR (TOP ANCHOR CARD)
                 PurposeAltarCard()
 
+                if (weeklyIntention.hasActiveBook) {
+                    com.obrien.thecathedral.ui.components.ActiveCodexBookmarkCard(
+                        intention = weeklyIntention,
+                        onAdvanceBookmark = { viewModel.advanceBookmark(it) },
+                        onSetPage = { viewModel.setBookmarkPage(it) },
+                        onConsecrateVolume = { viewModel.consecrateVolume() },
+                        onInscribeLesson = {
+                            targetPillar = "archive"
+                            captureFocusRequester.requestFocus()
+                        }
+                    )
+                }
+
                 // 2. CONTEMPLATION & DIRECT ACTION BRIDGES
                 ContemplationCard(
                     weeklyTheme = weeklyIntention.sophiaTheme.ifBlank { weeklyIntention.weeklyAim },

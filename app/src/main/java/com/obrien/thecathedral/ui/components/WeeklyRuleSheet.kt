@@ -55,6 +55,16 @@ fun WeeklyRuleSheet(
     var weeklyAimText by remember { mutableStateOf(initialIntention.weeklyAim) }
     var techneFocusText by remember { mutableStateOf(initialIntention.techneFocus) }
     var historiaBookText by remember { mutableStateOf(initialIntention.historiaBook) }
+    var historiaTotalPagesText by remember {
+        mutableStateOf(if (initialIntention.historiaTotalPages > 0) initialIntention.historiaTotalPages.toString() else "")
+    }
+    var historiaCurrentPageText by remember {
+        mutableStateOf(if (initialIntention.historiaCurrentPage > 0) initialIntention.historiaCurrentPage.toString() else "")
+    }
+    var historiaWeeklyPageTargetText by remember {
+        mutableStateOf(if (initialIntention.historiaWeeklyPageTarget > 0) initialIntention.historiaWeeklyPageTarget.toString() else "")
+    }
+
     var gymnosFocusText by remember { mutableStateOf(initialIntention.gymnosFocus) }
     var sophiaThemeText by remember { mutableStateOf(initialIntention.sophiaTheme) }
     var selectedArchetype by remember { mutableStateOf<String?>(null) }
@@ -194,7 +204,7 @@ fun WeeklyRuleSheet(
                     letterSpacing = 1.2.sp
                 )
 
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     PillarVowField(
                         label = "TECHNE · THE FORGE",
                         value = techneFocusText,
@@ -202,12 +212,94 @@ fun WeeklyRuleSheet(
                         onValueChange = { techneFocusText = it }
                     )
 
-                    PillarVowField(
-                        label = "HISTORIA · THE ARCHIVE",
-                        value = historiaBookText,
-                        placeholder = "Thucydides Book I",
-                        onValueChange = { historiaBookText = it }
-                    )
+                    // HISTORIA · LIVING CODEX & BOOK SECTION
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PillarVowField(
+                            label = "HISTORIA · THE ARCHIVE (ACTIVE BOOK)",
+                            value = historiaBookText,
+                            placeholder = "Thucydides Book I · The Obstacle Is the Way",
+                            onValueChange = { historiaBookText = it }
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = historiaTotalPagesText,
+                                onValueChange = { historiaTotalPagesText = it.filter { c -> c.isDigit() } },
+                                label = { Text("Total Pages", fontSize = 10.sp, color = CathedralGold.copy(alpha = 0.7f)) },
+                                placeholder = { Text("e.g. 320", color = Parchment.copy(alpha = 0.35f), fontSize = 12.sp) },
+                                modifier = Modifier.weight(1f),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = CathedralGold,
+                                    unfocusedBorderColor = CathedralGold.copy(alpha = 0.25f),
+                                    focusedTextColor = Parchment,
+                                    unfocusedTextColor = Parchment
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                singleLine = true,
+                                textStyle = LocalTextStyle.current.copy(fontSize = 13.sp)
+                            )
+
+                            OutlinedTextField(
+                                value = historiaCurrentPageText,
+                                onValueChange = { historiaCurrentPageText = it.filter { c -> c.isDigit() } },
+                                label = { Text("Current Page", fontSize = 10.sp, color = CathedralGold.copy(alpha = 0.7f)) },
+                                placeholder = { Text("e.g. 42", color = Parchment.copy(alpha = 0.35f), fontSize = 12.sp) },
+                                modifier = Modifier.weight(1f),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = CathedralGold,
+                                    unfocusedBorderColor = CathedralGold.copy(alpha = 0.25f),
+                                    focusedTextColor = Parchment,
+                                    unfocusedTextColor = Parchment
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                singleLine = true,
+                                textStyle = LocalTextStyle.current.copy(fontSize = 13.sp)
+                            )
+
+                            OutlinedTextField(
+                                value = historiaWeeklyPageTargetText,
+                                onValueChange = { historiaWeeklyPageTargetText = it.filter { c -> c.isDigit() } },
+                                label = { Text("Week Goal (p)", fontSize = 10.sp, color = CathedralGold.copy(alpha = 0.7f)) },
+                                placeholder = { Text("e.g. 50", color = Parchment.copy(alpha = 0.35f), fontSize = 12.sp) },
+                                modifier = Modifier.weight(1f),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = CathedralGold,
+                                    unfocusedBorderColor = CathedralGold.copy(alpha = 0.25f),
+                                    focusedTextColor = Parchment,
+                                    unfocusedTextColor = Parchment
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                singleLine = true,
+                                textStyle = LocalTextStyle.current.copy(fontSize = 13.sp)
+                            )
+                        }
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("QUICK TARGET:", fontSize = 10.sp, color = CathedralGold.copy(alpha = 0.6f), fontWeight = FontWeight.Bold)
+                            listOf(35, 50, 70).forEach { target ->
+                                FilterChip(
+                                    selected = historiaWeeklyPageTargetText == target.toString(),
+                                    onClick = {
+                                        historiaWeeklyPageTargetText = target.toString()
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    label = { Text("+$target p", fontSize = 10.sp) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = CathedralGold,
+                                        selectedLabelColor = MonasteryBlack,
+                                        containerColor = ObsidianCard,
+                                        labelColor = Parchment
+                                    )
+                                )
+                            }
+                        }
+                    }
 
                     PillarVowField(
                         label = "GYMNOS · THE ARENA",
@@ -261,11 +353,18 @@ fun WeeklyRuleSheet(
                                 shimmerProgress.animateTo(1f, tween(450))
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 delay(100)
+                                val totalPages = historiaTotalPagesText.toIntOrNull() ?: 0
+                                val currentPage = historiaCurrentPageText.toIntOrNull() ?: 0
+                                val pageTarget = historiaWeeklyPageTargetText.toIntOrNull() ?: 0
+
                                 val sealedIntention = initialIntention.copy(
                                     weekStartDate = WeeklyIntention.weekStartForSave(),
                                     weeklyAim = weeklyAimText.trim(),
                                     techneFocus = techneFocusText.trim(),
                                     historiaBook = historiaBookText.trim(),
+                                    historiaTotalPages = totalPages,
+                                    historiaCurrentPage = currentPage,
+                                    historiaWeeklyPageTarget = pageTarget,
                                     gymnosFocus = gymnosFocusText.trim(),
                                     sophiaTheme = sophiaThemeText.trim(),
                                     amplifiedPillarIds = amplifiedPillars.value.toList()

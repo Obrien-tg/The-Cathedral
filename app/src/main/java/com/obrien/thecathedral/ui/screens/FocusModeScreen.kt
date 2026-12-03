@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.obrien.core.focus.FocusKind
+import com.obrien.core.model.WeeklyIntention
 import com.obrien.thecathedral.model.PillarCodex
 import com.obrien.thecathedral.ui.theme.*
 import com.obrien.thecathedral.viewmodel.FocusViewModel
@@ -442,12 +443,20 @@ private fun PostSessionCeremonyContent(
 ) {
     val sealedEntry by viewModel.lastSealedEntry.collectAsState()
     val targetPillarId by viewModel.targetPillarId.collectAsState()
+    val weeklyIntention by viewModel.weeklyIntention.collectAsState()
+
     val codexPillar = remember(targetPillarId) {
         PillarCodex.getById(targetPillarId) ?: PillarCodex.pillars.first()
     }
 
     var amendText by remember(sealedEntry) { mutableStateOf(sealedEntry?.body ?: "") }
     var isAmending by remember { mutableStateOf(false) }
+
+    val isArchiveReading = targetPillarId.equals("archive", ignoreCase = true) && weeklyIntention.hasActiveBook
+    var pageReachedInput by remember(weeklyIntention.historiaCurrentPage) {
+        mutableStateOf(weeklyIntention.historiaCurrentPage.toString())
+    }
+
     val haptic = LocalHapticFeedback.current
 
     Scaffold(
@@ -480,33 +489,25 @@ private fun PostSessionCeremonyContent(
                 textAlign = TextAlign.Center
             )
 
-            Text(
-                text = "Your effort has been permanently recorded inside ${codexPillar.title} in your Pillars Archive.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Parchment.copy(alpha = 0.75f),
-                textAlign = TextAlign.Center,
-                fontFamily = FontFamily.Serif
-            )
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.45f)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "PERMANENT RECORD:",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = CathedralGold,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp
-                    )
-
-                    if (isAmending) {
+            if (isArchiveReading && sealedEntry == null) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = ObsidianCard),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "PAGE REACHED — ${weeklyIntention.historiaBook}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CathedralGold,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        )
                         OutlinedTextField(
-                            value = amendText,
-                            onValueChange = { amendText = it },
+                            value = pageReachedInput,
+                            onValueChange = { pageReachedInput = it.filter { c -> c.isDigit() } },
+                            label = { Text("Current Page Reached", color = CathedralGold.copy(alpha = 0.7f)) },
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = CathedralGold,
@@ -514,41 +515,93 @@ private fun PostSessionCeremonyContent(
                                 focusedTextColor = Parchment,
                                 unfocusedTextColor = Parchment
                             ),
-                            textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Serif, fontSize = 14.sp)
+                            singleLine = true
                         )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
+                        Button(
+                            onClick = {
+                                val page = pageReachedInput.toIntOrNull() ?: weeklyIntention.historiaCurrentPage
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.sealReadingSession(page, viewModel.initialDurationMinutes.value)
+                            },
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack),
+                            shape = RoundedCornerShape(8.dp)
                         ) {
-                            Button(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    viewModel.amendSealedRecord(amendText)
-                                    isAmending = false
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text("SAVE AMENDMENT", fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            }
+                            Text("UPDATE BOOKMARK & SEAL RECORD", fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
                         }
-                    } else {
+                    }
+                }
+            } else {
+                Text(
+                    text = "Your effort has been permanently recorded inside ${codexPillar.title} in your Pillars Archive.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Parchment.copy(alpha = 0.75f),
+                    textAlign = TextAlign.Center,
+                    fontFamily = FontFamily.Serif
+                )
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = ObsidianCard),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.45f)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = sealedEntry?.body ?: "",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = Parchment,
-                            fontFamily = FontFamily.Serif,
-                            lineHeight = 22.sp
+                            text = "PERMANENT RECORD:",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CathedralGold,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
                         )
 
-                        TextButton(
-                            onClick = { isAmending = true },
-                            modifier = Modifier.align(Alignment.End)
-                        ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("AMEND RECORD", color = CathedralGold, fontSize = 11.sp)
+                        if (isAmending) {
+                            OutlinedTextField(
+                                value = amendText,
+                                onValueChange = { amendText = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = CathedralGold,
+                                    unfocusedBorderColor = CathedralGold.copy(alpha = 0.3f),
+                                    focusedTextColor = Parchment,
+                                    unfocusedTextColor = Parchment
+                                ),
+                                textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Serif, fontSize = 14.sp)
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                Button(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        viewModel.amendSealedRecord(amendText)
+                                        isAmending = false
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("SAVE AMENDMENT", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = sealedEntry?.body ?: "",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = Parchment,
+                                fontFamily = FontFamily.Serif,
+                                lineHeight = 22.sp
+                            )
+
+                            TextButton(
+                                onClick = { isAmending = true },
+                                modifier = Modifier.align(Alignment.End)
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("AMEND RECORD", color = CathedralGold, fontSize = 11.sp)
+                            }
                         }
                     }
                 }

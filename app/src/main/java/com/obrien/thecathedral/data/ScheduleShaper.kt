@@ -68,14 +68,15 @@ object ScheduleShaper {
             "primary_source" -> {
                 val book = i.historiaBook.trim()
                 val research = i.historiaResearch.trim()
+                val pageStr = if (i.historiaTotalPages > 0) " (p. ${i.historiaCurrentPage}/${i.historiaTotalPages})" else ""
                 when {
                     book.isNotBlank() && research.isNotBlank() -> listOf(
-                        "Read from: $book",
+                        "Read from: $book$pageStr",
                         "Hold in mind: $research",
                         "Note one passage that resists easy summary"
                     )
                     book.isNotBlank() -> listOf(
-                        "Read from: $book",
+                        "Read from: $book$pageStr",
                         "Underline one claim",
                         "Write one sentence in your own words"
                     )

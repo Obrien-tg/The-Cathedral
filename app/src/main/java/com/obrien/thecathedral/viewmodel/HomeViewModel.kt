@@ -129,6 +129,82 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun advanceBookmark(pagesAdded: Int) {
+        val currentIntention = uiState.value.weeklyIntention
+        if (!currentIntention.hasActiveBook) return
+        val oldPage = currentIntention.historiaCurrentPage
+        val targetPage = if (currentIntention.historiaTotalPages > 0) {
+            (oldPage + pagesAdded).coerceAtMost(currentIntention.historiaTotalPages)
+        } else oldPage + pagesAdded
+        val diff = (targetPage - oldPage).coerceAtLeast(0)
+
+        val updated = currentIntention.copy(historiaCurrentPage = targetPage)
+        viewModelScope.launch {
+            repository.saveWeeklyIntention(updated)
+            if (diff > 0) {
+                val recordText = "${currentIntention.historiaBook} · Pages $oldPage–$targetPage (+$diff p)"
+                cathedralEntryRepository.upsertEntry(
+                    CathedralEntry(
+                        id = java.util.UUID.randomUUID().toString(),
+                        title = null,
+                        body = recordText,
+                        type = com.obrien.core.model.EntryType.TASK,
+                        pillarId = "archive",
+                        createdAt = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+    }
+
+    fun setBookmarkPage(newPage: Int) {
+        val currentIntention = uiState.value.weeklyIntention
+        if (!currentIntention.hasActiveBook) return
+        val oldPage = currentIntention.historiaCurrentPage
+        val targetPage = if (currentIntention.historiaTotalPages > 0) {
+            newPage.coerceIn(0, currentIntention.historiaTotalPages)
+        } else newPage.coerceAtLeast(0)
+        val diff = targetPage - oldPage
+
+        val updated = currentIntention.copy(historiaCurrentPage = targetPage)
+        viewModelScope.launch {
+            repository.saveWeeklyIntention(updated)
+            if (diff > 0) {
+                val recordText = "${currentIntention.historiaBook} · Pages $oldPage–$targetPage (+$diff p)"
+                cathedralEntryRepository.upsertEntry(
+                    CathedralEntry(
+                        id = java.util.UUID.randomUUID().toString(),
+                        title = null,
+                        body = recordText,
+                        type = com.obrien.core.model.EntryType.TASK,
+                        pillarId = "archive",
+                        createdAt = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+    }
+
+    fun consecrateVolume() {
+        val currentIntention = uiState.value.weeklyIntention
+        if (!currentIntention.hasActiveBook) return
+        val bookTitle = currentIntention.historiaBook
+        val totalPages = currentIntention.historiaTotalPages
+
+        viewModelScope.launch {
+            cathedralEntryRepository.upsertEntry(
+                CathedralEntry(
+                    id = java.util.UUID.randomUUID().toString(),
+                    title = "CONSECRATED VOLUME",
+                    body = "Completed $bookTitle ($totalPages pages)",
+                    type = com.obrien.core.model.EntryType.VOW,
+                    pillarId = "archive",
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
     fun toggleTaskChecklist(entryId: String, itemId: String, checked: Boolean) {
         viewModelScope.launch {
             // Find entry in repository or update

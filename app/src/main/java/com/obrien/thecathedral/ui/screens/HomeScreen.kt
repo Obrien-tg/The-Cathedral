@@ -112,7 +112,10 @@ fun HomeScreen(
         onSettings = onSettings,
         onDismissAccountability = { viewModel.acknowledgeAccountability() },
         onResetDay = { showResetConfirm = true },
-        onStartFocus = onStartFocus
+        onStartFocus = onStartFocus,
+        onAdvanceBookmark = { viewModel.advanceBookmark(it) },
+        onSetBookmarkPage = { viewModel.setBookmarkPage(it) },
+        onConsecrateVolume = { viewModel.consecrateVolume() }
     )
 }
 
@@ -131,7 +134,10 @@ fun HomeScreenContent(
     onSettings: () -> Unit = {},
     onDismissAccountability: () -> Unit = {},
     onResetDay: () -> Unit = {},
-    onStartFocus: (FocusSessionSeed) -> Unit = {}
+    onStartFocus: (FocusSessionSeed) -> Unit = {},
+    onAdvanceBookmark: (Int) -> Unit = {},
+    onSetBookmarkPage: (Int) -> Unit = {},
+    onConsecrateVolume: () -> Unit = {}
 ) {
     if (uiState.showAccountabilityDialog) {
         AlertDialog(
@@ -222,6 +228,18 @@ fun HomeScreenContent(
                         intention = uiState.weeklyIntention,
                         onClick = onWeeklyIntention
                     )
+                }
+
+                if (uiState.weeklyIntention.hasActiveBook) {
+                    item {
+                        com.obrien.thecathedral.ui.components.ActiveCodexBookmarkCard(
+                            intention = uiState.weeklyIntention,
+                            onAdvanceBookmark = onAdvanceBookmark,
+                            onSetPage = onSetBookmarkPage,
+                            onConsecrateVolume = onConsecrateVolume,
+                            onInscribeLesson = onPhilosophy
+                        )
+                    }
                 }
 
                 item { DailyCounselCard(counsel = uiState.todayCounsel) }

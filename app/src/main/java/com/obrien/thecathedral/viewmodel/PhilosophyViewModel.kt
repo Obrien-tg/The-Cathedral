@@ -110,4 +110,80 @@ class PhilosophyViewModel @Inject constructor(
             scheduleRepository.saveWeeklyReview(review)
         }
     }
+
+    fun advanceBookmark(pagesAdded: Int) {
+        val currentIntention = uiState.value.weeklyIntention
+        if (!currentIntention.hasActiveBook) return
+        val oldPage = currentIntention.historiaCurrentPage
+        val targetPage = if (currentIntention.historiaTotalPages > 0) {
+            (oldPage + pagesAdded).coerceAtMost(currentIntention.historiaTotalPages)
+        } else oldPage + pagesAdded
+        val diff = (targetPage - oldPage).coerceAtLeast(0)
+
+        val updated = currentIntention.copy(historiaCurrentPage = targetPage)
+        viewModelScope.launch {
+            scheduleRepository.saveWeeklyIntention(updated)
+            if (diff > 0) {
+                val recordText = "${currentIntention.historiaBook} · Pages $oldPage–$targetPage (+$diff p)"
+                entryRepository.upsertEntry(
+                    CathedralEntry(
+                        id = UUID.randomUUID().toString(),
+                        title = null,
+                        body = recordText,
+                        type = EntryType.TASK,
+                        pillarId = "archive",
+                        createdAt = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+    }
+
+    fun setBookmarkPage(newPage: Int) {
+        val currentIntention = uiState.value.weeklyIntention
+        if (!currentIntention.hasActiveBook) return
+        val oldPage = currentIntention.historiaCurrentPage
+        val targetPage = if (currentIntention.historiaTotalPages > 0) {
+            newPage.coerceIn(0, currentIntention.historiaTotalPages)
+        } else newPage.coerceAtLeast(0)
+        val diff = targetPage - oldPage
+
+        val updated = currentIntention.copy(historiaCurrentPage = targetPage)
+        viewModelScope.launch {
+            scheduleRepository.saveWeeklyIntention(updated)
+            if (diff > 0) {
+                val recordText = "${currentIntention.historiaBook} · Pages $oldPage–$targetPage (+$diff p)"
+                entryRepository.upsertEntry(
+                    CathedralEntry(
+                        id = UUID.randomUUID().toString(),
+                        title = null,
+                        body = recordText,
+                        type = EntryType.TASK,
+                        pillarId = "archive",
+                        createdAt = System.currentTimeMillis()
+                    )
+                )
+            }
+        }
+    }
+
+    fun consecrateVolume() {
+        val currentIntention = uiState.value.weeklyIntention
+        if (!currentIntention.hasActiveBook) return
+        val bookTitle = currentIntention.historiaBook
+        val totalPages = currentIntention.historiaTotalPages
+
+        viewModelScope.launch {
+            entryRepository.upsertEntry(
+                CathedralEntry(
+                    id = UUID.randomUUID().toString(),
+                    title = "CONSECRATED VOLUME",
+                    body = "Completed $bookTitle ($totalPages pages)",
+                    type = EntryType.VOW,
+                    pillarId = "archive",
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+        }
+    }
 }
