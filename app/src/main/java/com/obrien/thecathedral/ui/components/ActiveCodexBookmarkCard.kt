@@ -12,7 +12,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
@@ -91,7 +90,40 @@ fun ActiveCodexBookmarkCard(
             fontFamily = FontFamily.Serif
         )
 
-        if (intention.historiaTotalPages > 0) {
+        // Weekly Progress Target Bar
+        if (intention.historiaWeeklyPageTarget > 0) {
+            LinearProgressIndicator(
+                progress = { intention.weeklyBookProgressFraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp),
+                color = CathedralGold,
+                trackColor = CathedralGold.copy(alpha = 0.15f)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${intention.historiaPagesReadThisWeek} / ${intention.historiaWeeklyPageTarget} PAGES THIS WEEK",
+                    fontSize = 11.sp,
+                    color = ChampagneGold.copy(alpha = 0.9f),
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                if (intention.historiaTotalPages > 0) {
+                    Text(
+                        text = "BOOK: PAGE ${intention.historiaCurrentPage} / ${intention.historiaTotalPages}",
+                        fontSize = 10.sp,
+                        color = Parchment.copy(alpha = 0.6f),
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+        } else if (intention.historiaTotalPages > 0) {
             LinearProgressIndicator(
                 progress = { intention.bookProgressFraction },
                 modifier = Modifier
@@ -136,7 +168,7 @@ fun ActiveCodexBookmarkCard(
             ) {
                 Icon(Icons.Default.AutoStories, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("CONSECRATE & ARCHIVE VOLUME", fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+                Text("CONSECRATE VOLUME", fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
             }
         } else {
             Row(
@@ -180,7 +212,7 @@ fun ActiveCodexBookmarkCard(
                     border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.4f)),
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("SET PAGE", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("LOG PAGES", fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
 
                 IconButton(
@@ -203,7 +235,7 @@ fun ActiveCodexBookmarkCard(
             onDismissRequest = { showSetPageDialog = false },
             title = {
                 Text(
-                    "UPDATE BOOKMARK",
+                    "LOG PAGES READ",
                     color = CathedralGold,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
@@ -243,7 +275,7 @@ fun ActiveCodexBookmarkCard(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack)
                 ) {
-                    Text("UPDATE BOOKMARK", fontWeight = FontWeight.Bold)
+                    Text("UPDATE & SEAL", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {

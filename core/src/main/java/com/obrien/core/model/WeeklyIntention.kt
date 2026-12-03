@@ -27,13 +27,20 @@ data class WeeklyIntention(
     val amplifiedPillarIds: List<String> = emptyList(),
     val historiaTotalPages: Int = 0,
     val historiaCurrentPage: Int = 0,
-    val historiaWeeklyPageTarget: Int = 0
+    val historiaWeeklyPageTarget: Int = 0,
+    val historiaPagesReadThisWeek: Int = 0
 ) {
     val hasActiveBook: Boolean
         get() = historiaBook.isNotBlank()
 
-    val bookProgressFraction: Float
+    val weeklyBookProgressFraction: Float
+        get() = if (historiaWeeklyPageTarget > 0) (historiaPagesReadThisWeek.toFloat() / historiaWeeklyPageTarget).coerceIn(0f, 1f) else 0f
+
+    val overallBookProgressFraction: Float
         get() = if (historiaTotalPages > 0) (historiaCurrentPage.toFloat() / historiaTotalPages).coerceIn(0f, 1f) else 0f
+
+    val bookProgressFraction: Float
+        get() = overallBookProgressFraction
 
     val remainingPages: Int
         get() = (historiaTotalPages - historiaCurrentPage).coerceAtLeast(0)

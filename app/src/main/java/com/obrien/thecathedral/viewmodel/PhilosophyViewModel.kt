@@ -118,13 +118,17 @@ class PhilosophyViewModel @Inject constructor(
         val targetPage = if (currentIntention.historiaTotalPages > 0) {
             (oldPage + pagesAdded).coerceAtMost(currentIntention.historiaTotalPages)
         } else oldPage + pagesAdded
-        val diff = (targetPage - oldPage).coerceAtLeast(0)
+        val diff = (targetPage - oldPage).coerceAtLeast(pagesAdded)
+        val newRead = currentIntention.historiaPagesReadThisWeek + diff
 
-        val updated = currentIntention.copy(historiaCurrentPage = targetPage)
+        val updated = currentIntention.copy(
+            historiaCurrentPage = targetPage,
+            historiaPagesReadThisWeek = newRead
+        )
         viewModelScope.launch {
             scheduleRepository.saveWeeklyIntention(updated)
             if (diff > 0) {
-                val recordText = "${currentIntention.historiaBook} · Pages $oldPage–$targetPage (+$diff p)"
+                val recordText = "${currentIntention.historiaBook} · +$diff pages (${newRead}/${currentIntention.historiaWeeklyPageTarget} weekly) · p. $targetPage"
                 entryRepository.upsertEntry(
                     CathedralEntry(
                         id = UUID.randomUUID().toString(),
@@ -146,13 +150,17 @@ class PhilosophyViewModel @Inject constructor(
         val targetPage = if (currentIntention.historiaTotalPages > 0) {
             newPage.coerceIn(0, currentIntention.historiaTotalPages)
         } else newPage.coerceAtLeast(0)
-        val diff = targetPage - oldPage
+        val diff = (targetPage - oldPage).coerceAtLeast(0)
+        val newRead = currentIntention.historiaPagesReadThisWeek + diff
 
-        val updated = currentIntention.copy(historiaCurrentPage = targetPage)
+        val updated = currentIntention.copy(
+            historiaCurrentPage = targetPage,
+            historiaPagesReadThisWeek = newRead
+        )
         viewModelScope.launch {
             scheduleRepository.saveWeeklyIntention(updated)
             if (diff > 0) {
-                val recordText = "${currentIntention.historiaBook} · Pages $oldPage–$targetPage (+$diff p)"
+                val recordText = "${currentIntention.historiaBook} · +$diff pages (${newRead}/${currentIntention.historiaWeeklyPageTarget} weekly) · p. $targetPage"
                 entryRepository.upsertEntry(
                     CathedralEntry(
                         id = UUID.randomUUID().toString(),

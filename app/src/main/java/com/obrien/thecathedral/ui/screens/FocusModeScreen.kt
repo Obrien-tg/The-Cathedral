@@ -444,6 +444,7 @@ private fun PostSessionCeremonyContent(
     val sealedEntry by viewModel.lastSealedEntry.collectAsState()
     val targetPillarId by viewModel.targetPillarId.collectAsState()
     val weeklyIntention by viewModel.weeklyIntention.collectAsState()
+    val currentTarget by viewModel.currentTarget.collectAsState()
 
     val codexPillar = remember(targetPillarId) {
         PillarCodex.getById(targetPillarId) ?: PillarCodex.pillars.first()
@@ -453,11 +454,21 @@ private fun PostSessionCeremonyContent(
     var isAmending by remember { mutableStateOf(false) }
 
     val isArchiveReading = targetPillarId.equals("archive", ignoreCase = true) && weeklyIntention.hasActiveBook
-    var pageReachedInput by remember(weeklyIntention.historiaCurrentPage) {
-        mutableStateOf(weeklyIntention.historiaCurrentPage.toString())
+    var pageCompletedInput by remember { mutableStateOf("10") }
+    var noteInput by remember { mutableStateOf("") }
+
+    val defaultSummary = remember(targetPillarId, currentTarget, weeklyIntention) {
+        when (targetPillarId.lowercase()) {
+            "forge" -> currentTarget.ifBlank { weeklyIntention.techneFocus.ifBlank { "Deep Work session" } }
+            "arena" -> currentTarget.ifBlank { weeklyIntention.gymnosFocus.ifBlank { "Physical training" } }
+            "sanctuary" -> currentTarget.ifBlank { weeklyIntention.sophiaTheme.ifBlank { "Quiet reflection" } }
+            else -> currentTarget.ifBlank { codexPillar.purpose }
+        }
     }
+    var pillarSummaryInput by remember(defaultSummary) { mutableStateOf(defaultSummary) }
 
     val haptic = LocalHapticFeedback.current
+    val needsArchiveInput = isArchiveReading && sealedEntry == null
 
     Scaffold(
         containerColor = MonasteryBlack
@@ -489,25 +500,27 @@ private fun PostSessionCeremonyContent(
                 textAlign = TextAlign.Center
             )
 
-            if (isArchiveReading && sealedEntry == null) {
+            if (needsArchiveInput) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = ObsidianCard),
                     border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.5f)),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
-                            text = "PAGE REACHED — ${weeklyIntention.historiaBook}",
+                            text = "HISTORIA ARCHIVE — ${weeklyIntention.historiaBook}",
                             style = MaterialTheme.typography.labelSmall,
                             color = CathedralGold,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
                         )
+
                         OutlinedTextField(
-                            value = pageReachedInput,
-                            onValueChange = { pageReachedInput = it.filter { c -> c.isDigit() } },
-                            label = { Text("Current Page Reached", color = CathedralGold.copy(alpha = 0.7f)) },
+                            value = pageCompletedInput,
+                            onValueChange = { pageCompletedInput = it.filter { c -> c.isDigit() } },
+                            label = { Text("PAGES COMPLETED IN THIS SESSION", color = CathedralGold.copy(alpha = 0.7f), fontSize = 11.sp) },
+                            placeholder = { Text("e.g. 12", color = Parchment.copy(alpha = 0.35f)) },
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = CathedralGold,
@@ -517,17 +530,84 @@ private fun PostSessionCeremonyContent(
                             ),
                             singleLine = true
                         )
+
+                        OutlinedTextField(
+                            value = noteInput,
+                            onValueChange = { noteInput = it },
+                            label = { Text("Key Insight or Chapter Note (Optional)", color = CathedralGold.copy(alpha = 0.7f), fontSize = 11.sp) },
+                            placeholder = { Text("e.g., Chapter 3 synthesis...", color = Parchment.copy(alpha = 0.35f)) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = CathedralGold,
+                                unfocusedBorderColor = CathedralGold.copy(alpha = 0.3f),
+                                focusedTextColor = Parchment,
+                                unfocusedTextColor = Parchment
+                            ),
+                            singleLine = true
+                        )
+
                         Button(
                             onClick = {
-                                val page = pageReachedInput.toIntOrNull() ?: weeklyIntention.historiaCurrentPage
+                                val pages = pageCompletedInput.toIntOrNull() ?: 0
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                viewModel.sealReadingSession(page, viewModel.initialDurationMinutes.value)
+                                viewModel.sealPillarSpecificRecord(targetPillarId, "", viewModel.initialDurationMinutes.value, pages, noteInput.ifBlank { null })
                             },
-                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text("UPDATE BOOKMARK & SEAL RECORD", fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+                            Text("SEAL RECORD & UPDATE BOOKMARK", fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+                        }
+                    }
+                }
+            } else if (sealedEntry == null && !isArchiveReading) {
+                val promptTitle = when (targetPillarId.lowercase()) {
+                    "forge" -> "WHAT WAS FORGED?"
+                    "arena" -> "RECORD FROM THE ARENA"
+                    else -> "WHAT WAS ACCOMPLISHED?"
+                }
+                val hint = codexPillar.recordHint
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = ObsidianCard),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = promptTitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CathedralGold,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        )
+
+                        OutlinedTextField(
+                            value = pillarSummaryInput,
+                            onValueChange = { pillarSummaryInput = it },
+                            placeholder = { Text(hint, color = Parchment.copy(alpha = 0.35f), fontSize = 13.sp) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = CathedralGold,
+                                unfocusedBorderColor = CathedralGold.copy(alpha = 0.3f),
+                                focusedTextColor = Parchment,
+                                unfocusedTextColor = Parchment
+                            ),
+                            textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Serif, fontSize = 14.sp)
+                        )
+
+                        Button(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.sealPillarSpecificRecord(targetPillarId, pillarSummaryInput, viewModel.initialDurationMinutes.value, null, null)
+                            },
+                            enabled = pillarSummaryInput.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("SEAL RECORD INTO ${codexPillar.title}", fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
                         }
                     }
                 }
