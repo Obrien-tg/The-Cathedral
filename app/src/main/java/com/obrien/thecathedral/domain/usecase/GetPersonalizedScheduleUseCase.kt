@@ -5,6 +5,7 @@ import com.obrien.core.model.Pillar
 import com.obrien.core.model.RuleOfLifeConfig
 import com.obrien.core.model.WeeklyIntention
 import com.obrien.thecathedral.data.DayScheduler
+import com.obrien.thecathedral.data.ScheduleData
 import com.obrien.thecathedral.data.ScheduleShaper
 import com.obrien.thecathedral.util.parseTimeRange
 import kotlinx.coroutines.flow.Flow
@@ -22,25 +23,28 @@ class GetPersonalizedScheduleUseCase @Inject constructor(
         repository.ruleOfLife,
         repository.weeklyIntention
     ) { config: RuleOfLifeConfig, intention: WeeklyIntention ->
-
-        val wakeStr = if (intention.targetWakeTime.isNotBlank() && !config.autoShiftPillarsWithWakeUp) {
-            intention.targetWakeTime
-        } else {
-            String.format(Locale.getDefault(), "%02d:%02d", config.wakeUpHour, config.wakeUpMinute)
-        }
-
-        val effectiveIntention = intention.copy(targetWakeTime = wakeStr)
-
-        val basePillars = if (DayScheduler.hasStructuralPlan(effectiveIntention)) {
-            when (val result = DayScheduler.build(effectiveIntention)) {
-                is DayScheduler.Result.Schedule -> result.pillars
-                is DayScheduler.Result.Invalid -> ScheduleShaper.shape(effectiveIntention)
+        try {
+            val wakeStr = if (intention.targetWakeTime.isNotBlank() && !config.autoShiftPillarsWithWakeUp) {
+                intention.targetWakeTime
+            } else {
+                String.format(Locale.getDefault(), "%02d:%02d", config.wakeUpHour, config.wakeUpMinute)
             }
-        } else {
-            ScheduleShaper.shape(effectiveIntention)
-        }
 
-        applyCustomWindows(basePillars, config)
+            val effectiveIntention = intention.copy(targetWakeTime = wakeStr)
+
+            val basePillars = if (DayScheduler.hasStructuralPlan(effectiveIntention)) {
+                when (val result = DayScheduler.build(effectiveIntention)) {
+                    is DayScheduler.Result.Schedule -> result.pillars
+                    is DayScheduler.Result.Invalid -> ScheduleShaper.shape(effectiveIntention)
+                }
+            } else {
+                ScheduleShaper.shape(effectiveIntention)
+            }
+
+            applyCustomWindows(basePillars, config)
+        } catch (_: Exception) {
+            ScheduleData.pillars
+        }
     }
 
     private fun applyCustomWindows(pillars: List<Pillar>, config: RuleOfLifeConfig): List<Pillar> {

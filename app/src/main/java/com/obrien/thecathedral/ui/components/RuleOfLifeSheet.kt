@@ -25,7 +25,6 @@ import com.obrien.core.model.PillarTimeWindow
 import com.obrien.core.model.RuleOfLifeConfig
 import com.obrien.thecathedral.data.ScheduleData
 import com.obrien.thecathedral.ui.theme.*
-import java.time.LocalTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,7 +37,7 @@ fun RuleOfLifeSheet(
     var wakeHour by remember { mutableIntStateOf(initialConfig.wakeUpHour) }
     var wakeMinute by remember { mutableIntStateOf(initialConfig.wakeUpMinute) }
     var autoShift by remember { mutableStateOf(initialConfig.autoShiftPillarsWithWakeUp) }
-    var customWindows by remember { mutableStateOf(initialConfig.customPillarWindows.toMutableMap()) }
+    val customWindows = remember { mutableStateOf(initialConfig.customPillarWindows.toMutableMap()) }
 
     var editingPillarIdForTime by remember { mutableStateOf<String?>(null) }
     var isEditingWakeTime by remember { mutableStateOf(false) }
@@ -116,7 +115,7 @@ fun RuleOfLifeSheet(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(
                                     onClick = {
-                                        var totalMins = (wakeHour * 60 + wakeMinute - 15 + 1440) % 1440
+                                        val totalMins = (wakeHour * 60 + wakeMinute - 15 + 1440) % 1440
                                         wakeHour = totalMins / 60
                                         wakeMinute = totalMins % 60
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -131,7 +130,7 @@ fun RuleOfLifeSheet(
 
                                 OutlinedButton(
                                     onClick = {
-                                        var totalMins = (wakeHour * 60 + wakeMinute + 15) % 1440
+                                        val totalMins = (wakeHour * 60 + wakeMinute + 15) % 1440
                                         wakeHour = totalMins / 60
                                         wakeMinute = totalMins % 60
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -189,7 +188,7 @@ fun RuleOfLifeSheet(
                 }
 
                 items(ScheduleData.pillars) { pillar ->
-                    val custom = customWindows[pillar.id.lowercase()]
+                    val custom = customWindows.value[pillar.id.lowercase()]
                     val displayRange = custom?.timeRangeString ?: pillar.timeRange
 
                     Card(
@@ -235,7 +234,7 @@ fun RuleOfLifeSheet(
                                 if (custom != null) {
                                     TextButton(
                                         onClick = {
-                                            customWindows.remove(pillar.id.lowercase())
+                                            customWindows.value.remove(pillar.id.lowercase())
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         },
                                         contentPadding = PaddingValues(0.dp)
@@ -262,7 +261,7 @@ fun RuleOfLifeSheet(
                         wakeHour = 7
                         wakeMinute = 0
                         autoShift = true
-                        customWindows.clear()
+                        customWindows.value.clear()
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     }
                 ) {
@@ -275,7 +274,7 @@ fun RuleOfLifeSheet(
                             wakeUpHour = wakeHour,
                             wakeUpMinute = wakeMinute,
                             autoShiftPillarsWithWakeUp = autoShift,
-                            customPillarWindows = customWindows
+                            customPillarWindows = customWindows.value
                         )
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onSealRuleOfLife(config)
@@ -295,8 +294,8 @@ fun RuleOfLifeSheet(
     // Wake Time Picker Dialog
     if (isEditingWakeTime) {
         val timePickerState = rememberTimePickerState(
-            initialHour = wakeHour,
-            initialMinute = wakeMinute,
+            initialHour = wakeHour.coerceIn(0, 23),
+            initialMinute = wakeMinute.coerceIn(0, 59),
             is24Hour = true
         )
         AlertDialog(
@@ -330,9 +329,9 @@ fun RuleOfLifeSheet(
 
     // Custom Pillar Window Picker Dialog
     editingPillarIdForTime?.let { pillarId ->
-        val currentWindow = customWindows[pillarId.lowercase()] ?: PillarTimeWindow(7, 0, 9, 0)
-        val startTimePicker = rememberTimePickerState(initialHour = currentWindow.startHour, initialMinute = currentWindow.startMinute, is24Hour = true)
-        val endTimePicker = rememberTimePickerState(initialHour = currentWindow.endHour, initialMinute = currentWindow.endMinute, is24Hour = true)
+        val currentWindow = customWindows.value[pillarId.lowercase()] ?: PillarTimeWindow(7, 0, 9, 0)
+        val startTimePicker = rememberTimePickerState(initialHour = currentWindow.startHour.coerceIn(0, 23), initialMinute = currentWindow.startMinute.coerceIn(0, 59), is24Hour = true)
+        val endTimePicker = rememberTimePickerState(initialHour = currentWindow.endHour.coerceIn(0, 23), initialMinute = currentWindow.endMinute.coerceIn(0, 59), is24Hour = true)
 
         AlertDialog(
             onDismissRequest = { editingPillarIdForTime = null },
@@ -349,12 +348,13 @@ fun RuleOfLifeSheet(
             confirmButton = {
                 Button(
                     onClick = {
-                        customWindows[pillarId.lowercase()] = PillarTimeWindow(
+                        val newWin = PillarTimeWindow(
                             startHour = startTimePicker.hour,
                             startMinute = startTimePicker.minute,
                             endHour = endTimePicker.hour,
                             endMinute = endTimePicker.minute
                         )
+                        customWindows.value[pillarId.lowercase()] = newWin
                         editingPillarIdForTime = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack)
