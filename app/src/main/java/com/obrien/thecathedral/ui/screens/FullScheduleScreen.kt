@@ -83,7 +83,7 @@ fun FullScheduleScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             "MONASTIC HORARIUM",
                             style = MaterialTheme.typography.titleMedium,
@@ -92,7 +92,7 @@ fun FullScheduleScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = java.time.LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm · EEE dd MMM", Locale.getDefault())).uppercase(),
+                            text = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm · EEE dd MMM", Locale.getDefault())).uppercase(),
                             style = MaterialTheme.typography.labelSmall,
                             color = CathedralGold.copy(alpha = 0.5f),
                             letterSpacing = 1.sp
@@ -116,11 +116,11 @@ fun FullScheduleScreen(
                         border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.4f))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(Icons.Default.AccessTime, contentDescription = null, tint = CathedralGold, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "WAKE ${String.format(Locale.getDefault(), "%02d:%02d", uiState.ruleOfLife.wakeUpHour, uiState.ruleOfLife.wakeUpMinute)} · ADJUST RULE",
                                 color = CathedralGold,
@@ -145,8 +145,8 @@ fun FullScheduleScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(vertical = 16.dp)
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+                contentPadding = PaddingValues(vertical = 20.dp)
             ) {
                 itemsIndexed(uiState.pillars, key = { _, p -> p.id }) { _, pillar ->
                     val isActive = pillar.isActiveAt(uiState.currentTime)
@@ -208,13 +208,13 @@ fun FullScheduleScreen(
             onDismissRequest = { inscribeTargetPillarId = null },
             title = { Text("INSCRIBE RECORD", color = CathedralGold, fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Inscribe a record directly into this pillar's archive board:", color = Parchment, fontSize = 13.sp, fontFamily = FontFamily.Serif)
                     OutlinedTextField(
                         value = inscribeText,
                         onValueChange = { inscribeText = it },
                         placeholder = { Text("Record body...", color = Parchment.copy(alpha = 0.35f)) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 90.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = CathedralGold,
                             unfocusedBorderColor = CathedralGold.copy(alpha = 0.3f),
@@ -292,8 +292,8 @@ fun HorariumPillarVessel(
         Column(
             modifier = Modifier
                 .clickable { expanded = !expanded }
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Header Row
             Row(
@@ -301,11 +301,11 @@ fun HorariumPillarVessel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = pillar.timeRange,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelMedium,
                             color = CathedralGold,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
@@ -319,9 +319,9 @@ fun HorariumPillarVessel(
                                 Text(
                                     text = "$remainingMinutes M REMAINING",
                                     color = CathedralGold,
-                                    fontSize = 9.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                         } else if (isSealed) {
@@ -332,9 +332,9 @@ fun HorariumPillarVessel(
                                 Text(
                                     text = "SEALED",
                                     color = CathedralGold,
-                                    fontSize = 9.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                         } else if (isWindowClosed) {
@@ -345,9 +345,9 @@ fun HorariumPillarVessel(
                                 Text(
                                     text = "WINDOW CLOSED",
                                     color = Bronze,
-                                    fontSize = 9.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                         }
@@ -360,15 +360,13 @@ fun HorariumPillarVessel(
                                 Text(
                                     text = "AMPLIFIED",
                                     color = ChampagneGold,
-                                    fontSize = 9.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(2.dp))
 
                     Text(
                         text = pillar.name,
@@ -382,7 +380,8 @@ fun HorariumPillarVessel(
                 Icon(
                     imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                     contentDescription = null,
-                    tint = CathedralGold.copy(alpha = 0.7f)
+                    tint = CathedralGold.copy(alpha = 0.7f),
+                    modifier = Modifier.size(24.dp)
                 )
             }
 
@@ -400,9 +399,9 @@ fun HorariumPillarVessel(
                         Text(
                             text = "NOW · ${currentTime.format(DateTimeFormatter.ofPattern("HH:mm"))}",
                             color = MonasteryBlack,
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             fontFamily = FontFamily.Monospace
                         )
                     }
@@ -412,7 +411,7 @@ fun HorariumPillarVessel(
 
             // Alarms & Tasks
             if (expanded || isActive) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     pillar.alarms.forEach { alarm ->
                         AlarmDetail(alarm = alarm, viewModel = viewModel)
                     }
@@ -429,35 +428,35 @@ fun HorariumPillarVessel(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     HorizontalDivider(color = CathedralGold.copy(alpha = 0.2f), thickness = 0.5.dp)
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     // Zero-Dead-End Action Buttons
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         OutlinedButton(
                             onClick = onInscribeRecord,
-                            modifier = Modifier.weight(1f).height(38.dp),
+                            modifier = Modifier.weight(1f).height(42.dp),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = CathedralGold),
                             border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.4f)),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
                             Text("INSCRIBE RECORD", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                         }
 
                         Button(
                             onClick = onCommenceFocus,
-                            modifier = Modifier.weight(1f).height(38.dp),
+                            modifier = Modifier.weight(1f).height(42.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
                             Text("COMMENCE FOCUS", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
                         }
                     }
@@ -490,8 +489,9 @@ fun AlarmDetail(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (isSkipped) 0.5f else 1f)
-            .background(MonasteryBlack.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
-            .padding(10.dp)
+            .background(MonasteryBlack.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -499,15 +499,15 @@ fun AlarmDetail(
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(9.dp)
                     .background(statusColor, RoundedCornerShape(4.dp))
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "${alarm.time} — ${alarm.name}${if (isSkipped) " (SKIPPED)" else ""}",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = statusColor,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -521,12 +521,12 @@ fun AlarmDetail(
                             viewModel.toggleSkip(alarm.id)
                         },
                         contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.height(28.dp)
+                        modifier = Modifier.height(30.dp)
                     ) {
                         Text(
                             text = if (isSkipped) "RESTORE" else "SKIP",
-                            fontSize = 10.sp,
-                            color = CathedralGold.copy(alpha = 0.6f)
+                            fontSize = 11.sp,
+                            color = CathedralGold.copy(alpha = 0.7f)
                         )
                     }
                 }
@@ -537,7 +537,7 @@ fun AlarmDetail(
                         if (!isSkipped) viewModel.toggleAlarm(alarm.id) else viewModel.toggleSkip(alarm.id)
                     },
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(34.dp)
                         .semantics {
                             stateDescription = if (isCompleted) "Completed" else if (isSkipped) "Skipped" else "Pending"
                         }
@@ -548,20 +548,21 @@ fun AlarmDetail(
                         else
                             Icons.Outlined.RadioButtonUnchecked,
                         contentDescription = if (isCompleted) "Mark incomplete" else "Mark complete",
-                        tint = if (isCompleted) RitualSuccess else CathedralGold.copy(alpha = 0.4f)
+                        tint = if (isCompleted) RitualSuccess else CathedralGold.copy(alpha = 0.5f)
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(2.dp))
         alarm.tasks.forEach { task ->
             Text(
                 text = "• $task",
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isCompleted || isSkipped) Parchment.copy(alpha = 0.4f) else Parchment.copy(alpha = 0.85f),
-                modifier = Modifier.padding(start = 16.dp, top = 2.dp),
-                fontFamily = FontFamily.Serif
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (isCompleted || isSkipped) Parchment.copy(alpha = 0.4f) else Parchment.copy(alpha = 0.9f),
+                modifier = Modifier.padding(start = 19.dp, top = 2.dp),
+                fontFamily = FontFamily.Serif,
+                lineHeight = 20.sp
             )
         }
     }
