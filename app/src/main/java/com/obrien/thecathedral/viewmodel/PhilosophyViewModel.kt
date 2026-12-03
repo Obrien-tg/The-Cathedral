@@ -2,28 +2,47 @@ package com.obrien.thecathedral.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.obrien.core.data.CathedralEntryRepository
 import com.obrien.core.data.ScheduleRepository
+import com.obrien.core.model.CathedralEntry
+import com.obrien.core.model.EntryType
+import com.obrien.core.model.WeeklyIntention
 import com.obrien.core.model.WeeklyReview
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 data class PhilosophyUiState(
     val activeSourceIndex: Int = 0,
-    val activeSourcePage: Int = 0
+    val activeSourcePage: Int = 0,
+    val weeklyIntention: WeeklyIntention = WeeklyIntention(),
+    val sanctuaryEntries: List<CathedralEntry> = emptyList()
 )
 
 @HiltViewModel
 class PhilosophyViewModel @Inject constructor(
-    private val repository: ScheduleRepository
+    private val scheduleRepository: ScheduleRepository,
+    private val entryRepository: CathedralEntryRepository
 ) : ViewModel() {
 
     val uiState: StateFlow<PhilosophyUiState> = combine(
-        repository.activeSourceIndex,
-        repository.activeSourcePage
-    ) { index, page ->
-        PhilosophyUiState(index, page)
+        scheduleRepository.activeSourceIndex,
+        scheduleRepository.activeSourcePage,
+        scheduleRepository.weeklyIntention,
+        entryRepository.activeEntries
+    ) { index, page, intention, entries ->
+        val sanctuaryFiltered = entries
+            .filter { it.pillarId.equals("sanctuary", ignoreCase = true) || it.pillarId.equals("archive", ignoreCase = true) }
+            .sortedWith(compareByDescending<CathedralEntry> { it.isPinned }.thenByDescending { it.createdAt })
+
+        PhilosophyUiState(
+            activeSourceIndex = index,
+            activeSourcePage = page,
+            weeklyIntention = intention,
+            sanctuaryEntries = sanctuaryFiltered
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -32,19 +51,63 @@ class PhilosophyViewModel @Inject constructor(
 
     fun setActiveSource(index: Int) {
         viewModelScope.launch {
-            repository.setActiveSource(index)
+            scheduleRepository.setActiveSource(index)
         }
     }
 
     fun setActiveSourcePage(page: Int) {
         viewModelScope.launch {
-            repository.setActiveSourcePage(page)
+            scheduleRepository.setActiveSourcePage(page)
+        }
+    }
+
+    fun inscribePassage(text: String, pillarId: String = "sanctuary", title: String? = null) {
+        if (text.isBlank()) return
+        viewModelScope.launch {
+            val entry = CathedralEntry(
+                id = UUID.randomUUID().toString(),
+                title = title?.ifBlank { null },
+                body = text.trim(),
+                type = EntryType.JOURNAL,
+                pillarId = pillarId.lowercase(),
+                createdAt = System.currentTimeMillis()
+            )
+            entryRepository.upsertEntry(entry)
+        }
+    }
+
+    fun updateEntry(entry: CathedralEntry, newBody: String, newTitle: String?) {
+        if (newBody.isBlank()) return
+        viewModelScope.launch {
+            val updated = entry.copy(
+                body = newBody.trim(),
+                title = newTitle?.ifBlank { null }
+            )
+            entryRepository.upsertEntry(updated)
+        }
+    }
+
+    fun togglePin(entryId: String, currentPinned: Boolean) {
+        viewModelScope.launch {
+            entryRepository.setPinned(entryId, !currentPinned)
+        }
+    }
+
+    fun archiveEntry(entryId: String) {
+        viewModelScope.launch {
+            entryRepository.archiveEntry(entryId)
+        }
+    }
+
+    fun deleteEntry(entry: CathedralEntry) {
+        viewModelScope.launch {
+            entryRepository.deleteEntry(entry)
         }
     }
 
     fun saveWeeklyReview(review: WeeklyReview) {
         viewModelScope.launch {
-            repository.saveWeeklyReview(review)
+            scheduleRepository.saveWeeklyReview(review)
         }
     }
 }

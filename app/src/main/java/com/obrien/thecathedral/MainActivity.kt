@@ -176,7 +176,18 @@ class MainActivity : ComponentActivity() {
                             PhilosophyScreen(
                                 viewModel = hiltViewModel(),
                                 onBack = { navController.popBackStack() },
-                                onWeeklyReview = { navController.navigate(WeeklyReviewRoute) }
+                                onWeeklyReview = { navController.navigate(WeeklyReviewRoute) },
+                                onStartFocus = { seed ->
+                                    navController.navigate(
+                                        FocusRoute(
+                                            entryId = seed.entryId,
+                                            pillarId = seed.pillarId,
+                                            taskTitle = seed.taskTitle,
+                                            durationMinutes = seed.durationMinutes,
+                                            autoStart = seed.autoStart
+                                        )
+                                    )
+                                }
                             )
                         }
                         composable<SkillTreeRoute> {
