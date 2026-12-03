@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
+import com.obrien.core.model.RuleOfLifeConfig
 import com.obrien.core.model.WeeklyIntention
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -37,6 +38,7 @@ class DataStoreManager(private val context: Context) {
         val LAST_ACCOUNTABILITY_ACKNOWLEDGE_DATE = stringPreferencesKey("last_accountability_acknowledge_date")
         val WEEKLY_INTENTION = stringPreferencesKey("weekly_intention")
         val PILLAR_SCHEDULE = stringPreferencesKey("pillar_schedule")
+        val RULE_OF_LIFE_CONFIG = stringPreferencesKey("rule_of_life_config")
 
         // Tutorial & Day Personalization
         val HAS_SEEN_TUTORIAL = booleanPreferencesKey("has_seen_tutorial")
@@ -163,6 +165,25 @@ class DataStoreManager(private val context: Context) {
                 WeeklyIntention.emptyForCurrentWeek()
             }
         }
+
+    val ruleOfLife: Flow<RuleOfLifeConfig> = context.dataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { prefs ->
+            val json = prefs[RULE_OF_LIFE_CONFIG] ?: return@map RuleOfLifeConfig.default()
+            try {
+                Json.decodeFromString<RuleOfLifeConfig>(json)
+            } catch (_: Exception) {
+                RuleOfLifeConfig.default()
+            }
+        }
+
+    suspend fun saveRuleOfLife(config: RuleOfLifeConfig) {
+        try {
+            context.dataStore.edit { it[RULE_OF_LIFE_CONFIG] = Json.encodeToString(config) }
+        } catch (e: IOException) {
+            Log.e(TAG, "Failed to save rule of life config", e)
+        }
+    }
 
     fun currentWeekStart(): String {
         val today = LocalDate.now()

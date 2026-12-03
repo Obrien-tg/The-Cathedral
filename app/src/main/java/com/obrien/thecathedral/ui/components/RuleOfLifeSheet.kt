@@ -1,0 +1,373 @@
+package com.obrien.thecathedral.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.obrien.core.model.PillarTimeWindow
+import com.obrien.core.model.RuleOfLifeConfig
+import com.obrien.thecathedral.data.ScheduleData
+import com.obrien.thecathedral.ui.theme.*
+import java.time.LocalTime
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RuleOfLifeSheet(
+    initialConfig: RuleOfLifeConfig,
+    onDismiss: () -> Unit,
+    onSealRuleOfLife: (RuleOfLifeConfig) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var wakeHour by remember { mutableIntStateOf(initialConfig.wakeUpHour) }
+    var wakeMinute by remember { mutableIntStateOf(initialConfig.wakeUpMinute) }
+    var autoShift by remember { mutableStateOf(initialConfig.autoShiftPillarsWithWakeUp) }
+    var customWindows by remember { mutableStateOf(initialConfig.customPillarWindows.toMutableMap()) }
+
+    var editingPillarIdForTime by remember { mutableStateOf<String?>(null) }
+    var isEditingWakeTime by remember { mutableStateOf(false) }
+
+    val haptic = LocalHapticFeedback.current
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MonasteryBlack,
+        scrimColor = Color.Black.copy(alpha = 0.75f)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.9f)
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "RULE OF LIFE · HORARIUM",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = CathedralGold,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp
+                )
+                IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = "Close", tint = Parchment.copy(alpha = 0.6f))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                // Wake-Up Time Section
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, CathedralGold.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                            .background(ObsidianCard, RoundedCornerShape(14.dp))
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "PRIMARY WAKE-UP TIME",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CathedralGold,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.2.sp
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = String.format(java.util.Locale.getDefault(), "%02d:%02d", wakeHour, wakeMinute),
+                                style = MaterialTheme.typography.displayMedium,
+                                color = Parchment,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Light
+                            )
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        var totalMins = (wakeHour * 60 + wakeMinute - 15 + 1440) % 1440
+                                        wakeHour = totalMins / 60
+                                        wakeMinute = totalMins % 60
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    modifier = Modifier.height(36.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = CathedralGold),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.4f))
+                                ) {
+                                    Text("-15M", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        var totalMins = (wakeHour * 60 + wakeMinute + 15) % 1440
+                                        wakeHour = totalMins / 60
+                                        wakeMinute = totalMins % 60
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    modifier = Modifier.height(36.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = CathedralGold),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.4f))
+                                ) {
+                                    Text("+15M", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+
+                                Button(
+                                    onClick = { isEditingWakeTime = true },
+                                    modifier = Modifier.height(36.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                                ) {
+                                    Icon(Icons.Default.AccessTime, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("SET", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Shift all downstream pillars with wake time",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Parchment.copy(alpha = 0.7f),
+                                fontFamily = FontFamily.Serif
+                            )
+                            Switch(
+                                checked = autoShift,
+                                onCheckedChange = { autoShift = it },
+                                colors = SwitchDefaults.colors(checkedThumbColor = MonasteryBlack, checkedTrackColor = CathedralGold)
+                            )
+                        }
+                    }
+                }
+
+                // Pillar Windows Section
+                item {
+                    Text(
+                        text = "SACRED PILLAR WINDOWS",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CathedralGold,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp
+                    )
+                }
+
+                items(ScheduleData.pillars) { pillar ->
+                    val custom = customWindows[pillar.id.lowercase()]
+                    val displayRange = custom?.timeRangeString ?: pillar.timeRange
+
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.3f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = pillar.name,
+                                    color = CathedralGold,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    fontFamily = FontFamily.Serif
+                                )
+                                Text(
+                                    text = displayRange,
+                                    color = Parchment.copy(alpha = 0.8f),
+                                    fontSize = 13.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(
+                                    onClick = { editingPillarIdForTime = pillar.id },
+                                    modifier = Modifier.height(32.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = CathedralGold),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.4f))
+                                ) {
+                                    Text(if (custom != null) "CUSTOM" else "DEFAULT", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+
+                                if (custom != null) {
+                                    TextButton(
+                                        onClick = {
+                                            customWindows.remove(pillar.id.lowercase())
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        },
+                                        contentPadding = PaddingValues(0.dp)
+                                    ) {
+                                        Text("RESET", fontSize = 10.sp, color = Color.Red)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Footer Actions
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = {
+                        wakeHour = 7
+                        wakeMinute = 0
+                        autoShift = true
+                        customWindows.clear()
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                ) {
+                    Text("RESTORE DEFAULT", color = Bronze, fontSize = 11.sp, letterSpacing = 1.sp)
+                }
+
+                Button(
+                    onClick = {
+                        val config = RuleOfLifeConfig(
+                            wakeUpHour = wakeHour,
+                            wakeUpMinute = wakeMinute,
+                            autoShiftPillarsWithWakeUp = autoShift,
+                            customPillarWindows = customWindows
+                        )
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSealRuleOfLife(config)
+                        onDismiss()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("SEAL HORARIUM", fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Default.Done, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
+
+    // Wake Time Picker Dialog
+    if (isEditingWakeTime) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = wakeHour,
+            initialMinute = wakeMinute,
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { isEditingWakeTime = false },
+            title = { Text("SET WAKE-UP TIME", color = CathedralGold, fontWeight = FontWeight.Bold) },
+            text = {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TimePicker(state = timePickerState)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        wakeHour = timePickerState.hour
+                        wakeMinute = timePickerState.minute
+                        isEditingWakeTime = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack)
+                ) {
+                    Text("SET", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { isEditingWakeTime = false }) {
+                    Text("CANCEL", color = CathedralGold)
+                }
+            },
+            containerColor = MonasteryBlack
+        )
+    }
+
+    // Custom Pillar Window Picker Dialog
+    editingPillarIdForTime?.let { pillarId ->
+        val currentWindow = customWindows[pillarId.lowercase()] ?: PillarTimeWindow(7, 0, 9, 0)
+        val startTimePicker = rememberTimePickerState(initialHour = currentWindow.startHour, initialMinute = currentWindow.startMinute, is24Hour = true)
+        val endTimePicker = rememberTimePickerState(initialHour = currentWindow.endHour, initialMinute = currentWindow.endMinute, is24Hour = true)
+
+        AlertDialog(
+            onDismissRequest = { editingPillarIdForTime = null },
+            title = { Text("ADJUST PILLAR WINDOW", color = CathedralGold, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Start Time:", color = Parchment, fontSize = 12.sp)
+                    TimePicker(state = startTimePicker)
+                    Spacer(Modifier.height(4.dp))
+                    Text("End Time:", color = Parchment, fontSize = 12.sp)
+                    TimePicker(state = endTimePicker)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        customWindows[pillarId.lowercase()] = PillarTimeWindow(
+                            startHour = startTimePicker.hour,
+                            startMinute = startTimePicker.minute,
+                            endHour = endTimePicker.hour,
+                            endMinute = endTimePicker.minute
+                        )
+                        editingPillarIdForTime = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack)
+                ) {
+                    Text("SAVE WINDOW", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingPillarIdForTime = null }) {
+                    Text("CANCEL", color = CathedralGold)
+                }
+            },
+            containerColor = MonasteryBlack
+        )
+    }
+}

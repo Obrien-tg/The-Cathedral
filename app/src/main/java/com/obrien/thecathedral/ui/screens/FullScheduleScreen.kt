@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
@@ -44,6 +45,7 @@ import com.obrien.core.model.WeeklyIntention
 import com.obrien.thecathedral.data.ScheduleData
 import com.obrien.thecathedral.ui.components.ActiveCodexBookmarkCard
 import com.obrien.thecathedral.ui.components.GoldDustPillarContainer
+import com.obrien.thecathedral.ui.components.RuleOfLifeSheet
 import com.obrien.thecathedral.ui.theme.*
 import com.obrien.thecathedral.util.isActiveAt
 import com.obrien.thecathedral.util.parseTimeRange
@@ -66,6 +68,7 @@ fun FullScheduleScreen(
 
     var inscribeTargetPillarId by remember { mutableStateOf<String?>(null) }
     var inscribeText by remember { mutableStateOf("") }
+    var showRuleOfLifeSheet by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
 
     // Auto-scroll to active pillar on open
@@ -104,6 +107,30 @@ fun FullScheduleScreen(
                             tint = CathedralGold
                         )
                     }
+                },
+                actions = {
+                    Surface(
+                        onClick = { showRuleOfLifeSheet = true },
+                        color = CathedralGold.copy(alpha = 0.15f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.4f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.AccessTime, contentDescription = null, tint = CathedralGold, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "WAKE ${String.format(Locale.getDefault(), "%02d:%02d", uiState.ruleOfLife.wakeUpHour, uiState.ruleOfLife.wakeUpMinute)} · ADJUST RULE",
+                                color = CathedralGold,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MonasteryBlack)
             )
@@ -163,6 +190,16 @@ fun FullScheduleScreen(
                 }
             }
         }
+    }
+
+    if (showRuleOfLifeSheet) {
+        RuleOfLifeSheet(
+            initialConfig = uiState.ruleOfLife,
+            onDismiss = { showRuleOfLifeSheet = false },
+            onSealRuleOfLife = { config ->
+                viewModel.saveRuleOfLife(config)
+            }
+        )
     }
 
     // Inscribe Record Dialog

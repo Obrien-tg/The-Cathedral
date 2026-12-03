@@ -9,6 +9,7 @@ import com.obrien.core.model.CathedralEntry
 import com.obrien.core.model.EntryType
 import com.obrien.core.model.Pillar
 import com.obrien.core.model.PillarStatus
+import com.obrien.core.model.RuleOfLifeConfig
 import com.obrien.core.model.WeeklyIntention
 import com.obrien.thecathedral.domain.usecase.GetActivePillarUseCase
 import com.obrien.thecathedral.domain.usecase.GetPersonalizedScheduleUseCase
@@ -28,7 +29,8 @@ data class CodexUiState(
     val pillars: List<Pillar> = emptyList(),
     val completedIds: Set<String> = emptySet(),
     val skippedIds: Set<String> = emptySet(),
-    val weeklyIntention: WeeklyIntention = WeeklyIntention()
+    val weeklyIntention: WeeklyIntention = WeeklyIntention(),
+    val ruleOfLife: RuleOfLifeConfig = RuleOfLifeConfig.default()
 )
 
 @HiltViewModel
@@ -68,9 +70,9 @@ class CodexViewModel @Inject constructor(
         getPersonalizedSchedule(),
         repository.completedAlarms,
         repository.skippedAlarms,
-        repository.weeklyIntention
-    ) { time: LocalTime, pillars: List<Pillar>, completed: Set<String>, skipped: Set<String>, intention: WeeklyIntention ->
-        CodexUiState(time, pillars, completed, skipped, intention)
+        combine(repository.weeklyIntention, repository.ruleOfLife) { intention, ruleOfLife -> intention to ruleOfLife }
+    ) { time: LocalTime, pillars: List<Pillar>, completed: Set<String>, skipped: Set<String>, pair ->
+        CodexUiState(time, pillars, completed, skipped, pair.first, pair.second)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -98,6 +100,12 @@ class CodexViewModel @Inject constructor(
         val completed = alarm.id in uiState.value.completedIds
         val skipped = alarm.id in uiState.value.skippedIds
         return alarm.computeStatus(completed, skipped, _currentTime.value)
+    }
+
+    fun saveRuleOfLife(config: RuleOfLifeConfig) {
+        viewModelScope.launch {
+            repository.saveRuleOfLife(config)
+        }
     }
 
     fun inscribeRecord(pillarId: String, text: String) {

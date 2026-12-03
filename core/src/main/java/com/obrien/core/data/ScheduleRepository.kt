@@ -1,6 +1,7 @@
 package com.obrien.core.data
 
 import com.obrien.core.model.JournalEntry
+import com.obrien.core.model.RuleOfLifeConfig
 import com.obrien.core.model.WeeklyIntention
 import com.obrien.core.model.WeeklyReview
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +30,7 @@ class ScheduleRepository @Inject constructor(
     val lastAccountabilityAcknowledgeDate: Flow<String> = dataStoreManager.lastAccountabilityAcknowledgeDate
     val weeklyIntention: Flow<WeeklyIntention> = dataStoreManager.weeklyIntention
     val weeklyIntentionRaw: Flow<WeeklyIntention> = dataStoreManager.weeklyIntentionRaw
+    val ruleOfLife: Flow<RuleOfLifeConfig> = dataStoreManager.ruleOfLife
 
     suspend fun getLastResetDate(): String = dataStoreManager.lastResetDate.first()
     suspend fun setLastResetDate(date: String) = dataStoreManager.setLastResetDate(date)
@@ -63,6 +65,7 @@ class ScheduleRepository @Inject constructor(
     suspend fun acknowledgeAccountability() = dataStoreManager.acknowledgeAccountability()
 
     suspend fun saveWeeklyIntention(intention: WeeklyIntention) = dataStoreManager.saveWeeklyIntention(intention)
+    suspend fun saveRuleOfLife(config: RuleOfLifeConfig) = dataStoreManager.saveRuleOfLife(config)
     suspend fun clearWeeklyIntention() = dataStoreManager.clearWeeklyIntention()
     fun currentWeekStart() = dataStoreManager.currentWeekStart()
 
