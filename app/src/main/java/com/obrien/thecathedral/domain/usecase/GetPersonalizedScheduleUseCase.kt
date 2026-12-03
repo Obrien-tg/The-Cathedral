@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.combine
 import java.time.Duration
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 
 class GetPersonalizedScheduleUseCase @Inject constructor(
@@ -22,20 +23,27 @@ class GetPersonalizedScheduleUseCase @Inject constructor(
         repository.weeklyIntention
     ) { config: RuleOfLifeConfig, intention: WeeklyIntention ->
 
-        if (DayScheduler.hasStructuralPlan(intention)) {
-            when (val result = DayScheduler.build(intention)) {
-                is DayScheduler.Result.Schedule -> applyConfig(result.pillars, config)
-                is DayScheduler.Result.Invalid -> applyConfig(ScheduleShaper.shape(intention), config)
+        val wakeStr = if (intention.targetWakeTime.isNotBlank() && !config.autoShiftPillarsWithWakeUp) {
+            intention.targetWakeTime
+        } else {
+            String.format(Locale.getDefault(), "%02d:%02d", config.wakeUpHour, config.wakeUpMinute)
+        }
+
+        val effectiveIntention = intention.copy(targetWakeTime = wakeStr)
+
+        val basePillars = if (DayScheduler.hasStructuralPlan(effectiveIntention)) {
+            when (val result = DayScheduler.build(effectiveIntention)) {
+                is DayScheduler.Result.Schedule -> result.pillars
+                is DayScheduler.Result.Invalid -> ScheduleShaper.shape(effectiveIntention)
             }
         } else {
-            val shapedPillars = ScheduleShaper.shape(intention)
-            applyConfig(shapedPillars, config)
+            ScheduleShaper.shape(effectiveIntention)
         }
+
+        applyCustomWindows(basePillars, config)
     }
 
-    private fun applyConfig(pillars: List<Pillar>, config: RuleOfLifeConfig): List<Pillar> {
-        val defaultWake = LocalTime.of(7, 0)
-        val globalOffset = Duration.between(defaultWake, config.wakeUpTime)
+    private fun applyCustomWindows(pillars: List<Pillar>, config: RuleOfLifeConfig): List<Pillar> {
         val formatter = DateTimeFormatter.ofPattern("HH:mm")
 
         return pillars.map { pillar ->
@@ -55,18 +63,6 @@ class GetPersonalizedScheduleUseCase @Inject constructor(
                 pillar.copy(
                     alarms = shiftedAlarms,
                     timeRange = "${newStart.format(formatter)} - ${newEnd.format(formatter)}"
-                )
-            } else if (config.autoShiftPillarsWithWakeUp) {
-                val shiftedAlarms = pillar.alarms.map { alarm ->
-                    alarm.copy(time = alarm.time.plus(globalOffset))
-                }
-                val (start, end) = baseTimeRange ?: (LocalTime.of(7,0) to LocalTime.of(9,0))
-                val shiftedStart = start.plus(globalOffset)
-                val shiftedEnd = end.plus(globalOffset)
-
-                pillar.copy(
-                    alarms = shiftedAlarms,
-                    timeRange = "${shiftedStart.format(formatter)} - ${shiftedEnd.format(formatter)}"
                 )
             } else {
                 pillar
