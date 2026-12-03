@@ -19,12 +19,16 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.obrien.core.model.PillarTimeWindow
 import com.obrien.core.model.RuleOfLifeConfig
 import com.obrien.thecathedral.data.ScheduleData
 import com.obrien.thecathedral.ui.theme.*
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,12 +41,47 @@ fun RuleOfLifeSheet(
     var wakeHour by remember { mutableIntStateOf(initialConfig.wakeUpHour) }
     var wakeMinute by remember { mutableIntStateOf(initialConfig.wakeUpMinute) }
     var autoShift by remember { mutableStateOf(initialConfig.autoShiftPillarsWithWakeUp) }
+    val durationsMap = remember { mutableStateMapOf<String, Int>().apply { putAll(initialConfig.pillarDurationsMinutes) } }
     val customWindows = remember { mutableStateOf(initialConfig.customPillarWindows.toMutableMap()) }
 
-    var editingPillarIdForTime by remember { mutableStateOf<String?>(null) }
     var isEditingWakeTime by remember { mutableStateOf(false) }
-
     val haptic = LocalHapticFeedback.current
+
+    // Compute live windows for preview in sheet
+    val previewWindows = remember(wakeHour, wakeMinute, durationsMap.toMap(), customWindows.value) {
+        val formatter = DateTimeFormatter.ofPattern("HH:mm")
+        var cursor = LocalTime.of(wakeHour.coerceIn(0, 23), wakeMinute.coerceIn(0, 59))
+        ScheduleData.pillars.map { p ->
+            val pid = p.id.lowercase()
+            val custom = customWindows.value[pid]
+            val dur = durationsMap[pid] ?: when (pid) {
+                "awakening" -> 30
+                "forge" -> 270
+                "archive" -> 90
+                "afternoon_grind" -> 150
+                "arena" -> 120
+                "sanctuary" -> 240
+                else -> 120
+            }
+            val start = custom?.startTime ?: cursor
+            val end = custom?.endTime ?: start.plusMinutes(dur.toLong())
+            if (custom == null) {
+                cursor = end
+            }
+            pid to (start.format(formatter) to end.format(formatter))
+        }.toMap()
+    }
+
+    val digitalSunsetTime = previewWindows["sanctuary"]?.second ?: "22:00"
+    val totalWakingMinutes = remember(wakeHour, wakeMinute, digitalSunsetTime) {
+        try {
+            val wake = LocalTime.of(wakeHour.coerceIn(0, 23), wakeMinute.coerceIn(0, 59))
+            val sunset = LocalTime.parse(digitalSunsetTime)
+            java.time.Duration.between(wake, sunset).toMinutes().toInt().coerceAtLeast(0)
+        } catch (_: Exception) {
+            900
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -53,7 +92,7 @@ fun RuleOfLifeSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.9f)
+                .fillMaxHeight(0.92f)
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
@@ -75,11 +114,46 @@ fun RuleOfLifeSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Rhythm Presets
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("PRESETS:", fontSize = 10.sp, color = CathedralGold.copy(alpha = 0.7f), fontWeight = FontWeight.Bold)
+                listOf(
+                    "STANDARD" to RuleOfLifeConfig.presetStandard(),
+                    "EARLY VIGIL" to RuleOfLifeConfig.presetEarlyVigil(),
+                    "RESTORATION" to RuleOfLifeConfig.presetRestoration()
+                ).forEach { (label, preset) ->
+                    FilterChip(
+                        selected = wakeHour == preset.wakeUpHour && wakeMinute == preset.wakeUpMinute,
+                        onClick = {
+                            wakeHour = preset.wakeUpHour
+                            wakeMinute = preset.wakeUpMinute
+                            durationsMap.clear()
+                            durationsMap.putAll(preset.pillarDurationsMinutes)
+                            customWindows.value.clear()
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        },
+                        label = { Text(label, fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = CathedralGold,
+                            selectedLabelColor = MonasteryBlack,
+                            containerColor = ObsidianCard,
+                            labelColor = Parchment
+                        )
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // Wake-Up Time Section
                 item {
@@ -105,7 +179,7 @@ fun RuleOfLifeSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = String.format(java.util.Locale.getDefault(), "%02d:%02d", wakeHour, wakeMinute),
+                                text = String.format(Locale.getDefault(), "%02d:%02d", wakeHour, wakeMinute),
                                 style = MaterialTheme.typography.displayMedium,
                                 color = Parchment,
                                 fontFamily = FontFamily.Monospace,
@@ -155,31 +229,13 @@ fun RuleOfLifeSheet(
                                 }
                             }
                         }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Shift all downstream pillars with wake time",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Parchment.copy(alpha = 0.7f),
-                                fontFamily = FontFamily.Serif
-                            )
-                            Switch(
-                                checked = autoShift,
-                                onCheckedChange = { autoShift = it },
-                                colors = SwitchDefaults.colors(checkedThumbColor = MonasteryBlack, checkedTrackColor = CathedralGold)
-                            )
-                        }
                     }
                 }
 
-                // Pillar Windows Section
+                // Pillar Windows & Adjustable Durations Section
                 item {
                     Text(
-                        text = "SACRED PILLAR WINDOWS",
+                        text = "STEADY SKELETON · PILLAR WINDOWS",
                         style = MaterialTheme.typography.labelSmall,
                         color = CathedralGold,
                         fontWeight = FontWeight.Bold,
@@ -188,8 +244,9 @@ fun RuleOfLifeSheet(
                 }
 
                 items(ScheduleData.pillars) { pillar ->
-                    val custom = customWindows.value[pillar.id.lowercase()]
-                    val displayRange = custom?.timeRangeString ?: pillar.timeRange
+                    val pid = pillar.id.lowercase()
+                    val range = previewWindows[pid] ?: (pillar.timeRange.substringBefore("-").trim() to pillar.timeRange.substringAfter("-").trim())
+                    val currentDur = durationsMap[pid] ?: 120
 
                     Card(
                         colors = CardDefaults.cardColors(containerColor = ObsidianCard),
@@ -209,38 +266,54 @@ fun RuleOfLifeSheet(
                                     text = pillar.name,
                                     color = CathedralGold,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
+                                    fontSize = 13.sp,
                                     fontFamily = FontFamily.Serif
                                 )
                                 Text(
-                                    text = displayRange,
+                                    text = "${range.first} - ${range.second} · ${currentDur}m",
                                     color = Parchment.copy(alpha = 0.8f),
-                                    fontSize = 13.sp,
+                                    fontSize = 12.sp,
                                     fontFamily = FontFamily.Monospace
                                 )
                             }
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedButton(
-                                    onClick = { editingPillarIdForTime = pillar.id },
-                                    modifier = Modifier.height(32.dp),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    onClick = {
+                                        val nextDur = (currentDur - 15).coerceAtLeast(15)
+                                        durationsMap[pid] = nextDur
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    modifier = Modifier.height(30.dp),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = CathedralGold),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.4f))
                                 ) {
-                                    Text(if (custom != null) "CUSTOM" else "DEFAULT", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                    Text("-15M", fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
 
-                                if (custom != null) {
-                                    TextButton(
-                                        onClick = {
-                                            customWindows.value.remove(pillar.id.lowercase())
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        },
-                                        contentPadding = PaddingValues(0.dp)
-                                    ) {
-                                        Text("RESET", fontSize = 10.sp, color = Color.Red)
-                                    }
+                                Text(
+                                    text = "${currentDur}M",
+                                    color = ChampagneGold,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.width(36.dp),
+                                    textAlign = TextAlign.Center
+                                )
+
+                                OutlinedButton(
+                                    onClick = {
+                                        val nextDur = (currentDur + 15).coerceAtMost(600)
+                                        durationsMap[pid] = nextDur
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    modifier = Modifier.height(30.dp),
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = CathedralGold),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, CathedralGold.copy(alpha = 0.4f))
+                                ) {
+                                    Text("+15M", fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -248,7 +321,36 @@ fun RuleOfLifeSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Total Day Summary Footer
+            Surface(
+                color = CathedralGold.copy(alpha = 0.1f),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Waking: ${totalWakingMinutes / 60}h ${totalWakingMinutes % 60}m",
+                        color = Parchment,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    Text(
+                        text = "Digital Sunset: $digitalSunsetTime",
+                        color = CathedralGold,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Footer Actions
             Row(
@@ -261,6 +363,8 @@ fun RuleOfLifeSheet(
                         wakeHour = 7
                         wakeMinute = 0
                         autoShift = true
+                        durationsMap.clear()
+                        durationsMap.putAll(RuleOfLifeConfig.default().pillarDurationsMinutes)
                         customWindows.value.clear()
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     }
@@ -274,6 +378,7 @@ fun RuleOfLifeSheet(
                             wakeUpHour = wakeHour,
                             wakeUpMinute = wakeMinute,
                             autoShiftPillarsWithWakeUp = autoShift,
+                            pillarDurationsMinutes = durationsMap.toMap(),
                             customPillarWindows = customWindows.value
                         )
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -320,50 +425,6 @@ fun RuleOfLifeSheet(
             },
             dismissButton = {
                 TextButton(onClick = { isEditingWakeTime = false }) {
-                    Text("CANCEL", color = CathedralGold)
-                }
-            },
-            containerColor = MonasteryBlack
-        )
-    }
-
-    // Custom Pillar Window Picker Dialog
-    editingPillarIdForTime?.let { pillarId ->
-        val currentWindow = customWindows.value[pillarId.lowercase()] ?: PillarTimeWindow(7, 0, 9, 0)
-        val startTimePicker = rememberTimePickerState(initialHour = currentWindow.startHour.coerceIn(0, 23), initialMinute = currentWindow.startMinute.coerceIn(0, 59), is24Hour = true)
-        val endTimePicker = rememberTimePickerState(initialHour = currentWindow.endHour.coerceIn(0, 23), initialMinute = currentWindow.endMinute.coerceIn(0, 59), is24Hour = true)
-
-        AlertDialog(
-            onDismissRequest = { editingPillarIdForTime = null },
-            title = { Text("ADJUST PILLAR WINDOW", color = CathedralGold, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Start Time:", color = Parchment, fontSize = 12.sp)
-                    TimePicker(state = startTimePicker)
-                    Spacer(Modifier.height(4.dp))
-                    Text("End Time:", color = Parchment, fontSize = 12.sp)
-                    TimePicker(state = endTimePicker)
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val newWin = PillarTimeWindow(
-                            startHour = startTimePicker.hour,
-                            startMinute = startTimePicker.minute,
-                            endHour = endTimePicker.hour,
-                            endMinute = endTimePicker.minute
-                        )
-                        customWindows.value[pillarId.lowercase()] = newWin
-                        editingPillarIdForTime = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = CathedralGold, contentColor = MonasteryBlack)
-                ) {
-                    Text("SAVE WINDOW", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { editingPillarIdForTime = null }) {
                     Text("CANCEL", color = CathedralGold)
                 }
             },

@@ -4,7 +4,6 @@ import com.obrien.core.data.ScheduleRepository
 import com.obrien.core.model.Pillar
 import com.obrien.core.model.RuleOfLifeConfig
 import com.obrien.core.model.WeeklyIntention
-import com.obrien.thecathedral.data.DayScheduler
 import com.obrien.thecathedral.data.ScheduleData
 import com.obrien.thecathedral.data.ScheduleShaper
 import com.obrien.thecathedral.util.parseTimeRange
@@ -24,53 +23,56 @@ class GetPersonalizedScheduleUseCase @Inject constructor(
         repository.weeklyIntention
     ) { config: RuleOfLifeConfig, intention: WeeklyIntention ->
         try {
-            val wakeStr = if (intention.targetWakeTime.isNotBlank() && !config.autoShiftPillarsWithWakeUp) {
-                intention.targetWakeTime
-            } else {
-                String.format(Locale.getDefault(), "%02d:%02d", config.wakeUpHour, config.wakeUpMinute)
-            }
-
-            val effectiveIntention = intention.copy(targetWakeTime = wakeStr)
-
-            val basePillars = if (DayScheduler.hasStructuralPlan(effectiveIntention)) {
-                when (val result = DayScheduler.build(effectiveIntention)) {
-                    is DayScheduler.Result.Schedule -> result.pillars
-                    is DayScheduler.Result.Invalid -> ScheduleShaper.shape(effectiveIntention)
-                }
-            } else {
-                ScheduleShaper.shape(effectiveIntention)
-            }
-
-            applyCustomWindows(basePillars, config)
+            val basePillars = ScheduleShaper.shape(intention)
+            applyHorariumSkeleton(basePillars, config)
         } catch (_: Exception) {
             ScheduleData.pillars
         }
     }
 
-    private fun applyCustomWindows(pillars: List<Pillar>, config: RuleOfLifeConfig): List<Pillar> {
+    private fun applyHorariumSkeleton(pillars: List<Pillar>, config: RuleOfLifeConfig): List<Pillar> {
         val formatter = DateTimeFormatter.ofPattern("HH:mm")
+        var cursor = config.wakeUpTime
 
         return pillars.map { pillar ->
-            val customWindow = config.customPillarWindows[pillar.id.lowercase()]
-            val baseTimeRange = pillar.parseTimeRange()
-            val baseStart = baseTimeRange?.first ?: LocalTime.of(7, 0)
+            val pid = pillar.id.lowercase()
+            val customWindow = config.customPillarWindows[pid]
 
-            if (customWindow != null) {
-                val newStart = customWindow.startTime
-                val newEnd = customWindow.endTime
-                val delta = Duration.between(baseStart, newStart)
-
-                val shiftedAlarms = pillar.alarms.map { alarm ->
-                    alarm.copy(time = alarm.time.plus(delta))
-                }
-
-                pillar.copy(
-                    alarms = shiftedAlarms,
-                    timeRange = "${newStart.format(formatter)} - ${newEnd.format(formatter)}"
-                )
+            val durationMins = if (customWindow != null) {
+                Duration.between(customWindow.startTime, customWindow.endTime).toMinutes().toInt().coerceAtLeast(15)
             } else {
-                pillar
+                config.pillarDurationsMinutes[pid] ?: when (pid) {
+                    "awakening" -> 30
+                    "forge" -> 270
+                    "archive" -> 90
+                    "afternoon_grind" -> 150
+                    "arena" -> 120
+                    "sanctuary" -> 240
+                    else -> 120
+                }
             }
+
+            val windowStart = customWindow?.startTime ?: cursor
+            val windowEnd = customWindow?.endTime ?: windowStart.plusMinutes(durationMins.toLong())
+            if (customWindow == null) {
+                cursor = windowEnd
+            }
+
+            val baseRange = pillar.parseTimeRange() ?: (LocalTime.of(7,0) to LocalTime.of(9,0))
+            val baseDurationSecs = Duration.between(baseRange.first, baseRange.second).seconds.coerceAtLeast(1L)
+            val newDurationSecs = Duration.between(windowStart, windowEnd).seconds.coerceAtLeast(1L)
+
+            val shiftedAlarms = pillar.alarms.map { alarm ->
+                val offsetFromStart = Duration.between(baseRange.first, alarm.time).seconds
+                val ratio = (offsetFromStart.toDouble() / baseDurationSecs.toDouble()).coerceIn(0.0, 1.0)
+                val newAlarmTime = windowStart.plusSeconds((newDurationSecs * ratio).toLong())
+                alarm.copy(time = newAlarmTime)
+            }
+
+            pillar.copy(
+                alarms = shiftedAlarms,
+                timeRange = "${windowStart.format(formatter)} - ${windowEnd.format(formatter)}"
+            )
         }
     }
 }
