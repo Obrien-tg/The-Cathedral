@@ -92,7 +92,7 @@ fun FullScheduleScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm · EEE dd MMM", Locale.getDefault())).uppercase(),
+                            text = java.time.LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm · EEE dd MMM", Locale.getDefault())).uppercase(),
                             style = MaterialTheme.typography.labelSmall,
                             color = CathedralGold.copy(alpha = 0.5f),
                             letterSpacing = 1.sp
